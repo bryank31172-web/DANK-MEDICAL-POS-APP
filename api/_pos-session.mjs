@@ -3,6 +3,7 @@
 // permissions invalidate existing sessions immediately.
 import { createHmac, timingSafeEqual } from "node:crypto";
 import { safeEq } from "./_auth.js";
+import { staffCheckoutConfigured } from "./_staff-checkout.mjs";
 
 export const SESSION_COOKIE = "__Host-dank-pos-session";
 export const SESSION_SECONDS = 8 * 60 * 60;
@@ -21,12 +22,17 @@ function account(pin, raw) {
   const role = String(raw.role || "budtender");
   const access = raw.accessMode === "staff" || !MANAGEMENT.has(role) ? "staff" : "management";
   const branches = Array.isArray(raw.branches) ? [...new Set(raw.branches.filter(b => BRANCHES.has(b)))].sort() : [];
+  // Separate server-only pilot settings leave all production PIN records untouched.
+  const pilot = access==="staff" && String(raw.id)===process.env.STAFF_CHECKOUT_PILOT_STAFF_ID &&
+    String(raw.name)===process.env.STAFF_CHECKOUT_PILOT_STAFF_NAME &&
+    branches.includes("Pattanakarn") && !!process.env.STAFF_CHECKOUT_PILOT_EMPLOYEE_ID &&
+    (!raw.storehubEmployeeId || String(raw.storehubEmployeeId)===process.env.STAFF_CHECKOUT_PILOT_EMPLOYEE_ID);
   return {
     pin: String(pin), id: raw.id, name: String(raw.name || "Staff"),
     role: access === "staff" ? "staff" : role, access, branches,
-    storehubEmployeeId: raw.storehubEmployeeId ? String(raw.storehubEmployeeId) : "",
+    storehubEmployeeId: raw.storehubEmployeeId ? String(raw.storehubEmployeeId) : pilot ? process.env.STAFF_CHECKOUT_PILOT_EMPLOYEE_ID : "",
     ...(access==="staff" && raw.viewBranchSales===true ? {viewBranchSales:true} : {}),
-    ...(access==="staff" && raw.canCheckout===true ? {canCheckout:true} : {}),
+    ...(access==="staff" && (raw.canCheckout===true || pilot) ? {canCheckout:true} : {}),
     ...(access==="staff" && raw.viewAdjustedCost===true && typeof raw.staffCostMultiplier==="number" && Number.isFinite(raw.staffCostMultiplier) && raw.staffCostMultiplier>=1 && raw.staffCostMultiplier<=3 ? {viewAdjustedCost:true,staffCostMultiplier:raw.staffCostMultiplier} : {}),
   };
 }
@@ -50,7 +56,7 @@ export function lookupAccount(pin) {
   return matches.length === 1 ? matches[0] : null;
 }
 export function publicAccount(a) {
-  return { id:a.id, name:a.name, role:a.role, accessMode:a.access, branches:a.branches, ...(a.viewBranchSales ? {viewBranchSales:true}:{}), ...(a.viewAdjustedCost ? {viewAdjustedCost:true}:{}), ...(a.canCheckout ? {canCheckout:true,checkoutEnabled:process.env.STAFF_CHECKOUT_ENABLED==="1"}:{}) };
+  return { id:a.id, name:a.name, role:a.role, accessMode:a.access, branches:a.branches, ...(a.viewBranchSales ? {viewBranchSales:true}:{}), ...(a.viewAdjustedCost ? {viewAdjustedCost:true}:{}), ...(a.canCheckout ? {canCheckout:true,checkoutEnabled:staffCheckoutConfigured(a)}:{}) };
 }
 function fingerprint(a) { return mac("pos-account-v1", JSON.stringify(a)); }
 export function issueSession(a) {

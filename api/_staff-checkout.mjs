@@ -12,6 +12,7 @@ function branchOf(store){
  return null;
 }
 const keyOf=(a,id)=>"pos:staff-checkout:"+encodeURIComponent(String(a.id))+":"+id;
+const pilotKey=()=> "pos:staff-checkout-pilot:"+encodeURIComponent(process.env.STAFF_CHECKOUT_PILOT_ID||"");
 const activeKey=a=>"pos:staff-checkout-active:"+encodeURIComponent(String(a.id));
 const fail=(status,error)=>({status,body:{error}});
 const send=(status,record)=>({status,body:{ok:true,state:record.state,ref:record.ref,requestId:record.requestId,branch:record.receipt.branch,...(record.state==="saved"?{receipt:record.receipt}:{}),...(record.state==="rejected"?{error:"StoreHub rejected the bill. Contact your manager before re-entering."}:{}),...(record.state==="pending"?{message:"Bill outcome unconfirmed. Do not charge again or create another receipt."}:{})}});
@@ -24,6 +25,27 @@ async function get(path){
  const r=await fetch("https://api.storehubhq.com/"+path,{headers:{Authorization:auth(),Accept:"application/json"},signal:AbortSignal.timeout(12000)});
  if(!r.ok)throw Error("StoreHub unavailable");
  const data=await r.json();if(!Array.isArray(data))throw Error("Invalid StoreHub response");return data;
+}
+// Only verified ordinary, non-alcoholic retail items can be authorized.
+// Exact StoreHub product IDs must be configured and matched to an exact name;
+// ambiguous, renamed or unconfigured products stay unavailable for checkout.
+const ordinaryRetailName = name => /^(?:\(coffee (?:frappe|hot|iced)\) (?:cappuccino|latte|mocha|americano|espresso)|coffee|soft drink|\(drink\) soft drink \( coke , fanta , schweppes, sprite a&w \)|\(drink\) monster energy|snack|\(snack\) ice cream ete (?:bolarn|size l|size xl|stick))$/i.test(String(name||"").trim());
+function checkoutAllowlist(){
+ try{
+  const v=JSON.parse(process.env.STAFF_CHECKOUT_ALLOWED_PRODUCTS||"{}");
+  return v&&typeof v==="object"&&!Array.isArray(v)?v:{};
+ }catch{return {};}
+}
+export function staffCheckoutProductAllowed(p){
+ const id=String(p?.id??""),name=String(p?.name||"").trim(),allowed=checkoutAllowlist();
+ return !!id&&Object.hasOwn(allowed,id)&&allowed[id]===name&&ordinaryRetailName(name);
+}
+export function staffCheckoutConfigured(a){
+ return !!a?.canCheckout&&!!a.storehubEmployeeId&&process.env.STAFF_CHECKOUT_PILOT_ENABLED==="1"&&String(a.id)===process.env.STAFF_CHECKOUT_PILOT_STAFF_ID&&idPattern.test(process.env.STAFF_CHECKOUT_PILOT_ID||"")&&Object.keys(checkoutAllowlist()).length===1&&usingRedis()&&!!process.env.STOREHUB_USER&&!!process.env.STOREHUB_KEY&&Object.values(checkoutAllowlist()).some(ordinaryRetailName);
+}
+export async function staffCheckoutAvailable(a,branch){
+ if(!staffCheckoutConfigured(a)||branch!=="Pattanakarn")return false;
+ try{return !await getJSON(pilotKey())&&!await getJSON(activeKey(a));}catch{return false;}
 }
 export function checkoutPricing(products, inventory, input) {
  if(!Array.isArray(input)||!input.length||input.length>50)throw Error("Select 1–50 products");
@@ -55,8 +77,9 @@ async function reconcile(a,key,record){
   const end=new Date(Date.parse(record.createdAt)+86400000).toISOString().slice(0,10);
   for(let page=1;page<=5;page++){
    const rows=await get("transactions?"+new URLSearchParams({from:start,to:end,page:String(page),limit:"100"}));
-   if(rows.some(t=>matches(t,record))){
-    const saved={...record,state:"saved"};await saveStaffCheckout(key,saved,activeKey(a));return saved;
+   const match=rows.find(t=>matches(t,record));
+   if(match){
+    const saved={...record,state:"saved",receipt:{...record.receipt,storehubBillId:String(match.id??match.transactionId??match._id)}};await saveStaffCheckout(key,saved,activeKey(a));return saved;
    }
    if(rows.length<100)break;
   }
@@ -66,7 +89,7 @@ async function reconcile(a,key,record){
 export async function checkoutStatus(a,id){
  if(!a.canCheckout)return fail(403,"Checkout not authorized");
  if(!usingRedis())return fail(503,"Checkout storage unavailable");
- if(!id){const active=await getJSON(activeKey(a));if(!active)return {status:200,body:{ok:true,state:"none"}};id=active.id;}
+ if(!id){const active=await getJSON(activeKey(a))||(staffCheckoutConfigured(a)?await getJSON(pilotKey()):null);if(!active)return {status:200,body:{ok:true,state:"none"}};id=active.id;}
  if(!idPattern.test(id||""))return fail(400,"Invalid bill reference");
  const key=keyOf(a,id);const record=await getJSON(key);
  if(!record)return fail(404,"No matching bill");
@@ -74,15 +97,17 @@ export async function checkoutStatus(a,id){
 }
 export async function checkout(a,b){
  if(!a.canCheckout)return fail(403,"Checkout not authorized");
- if(process.env.STAFF_CHECKOUT_ENABLED!=="1"||!usingRedis())return fail(503,"Live checkout is not enabled. Use the existing till.");
- if(!b||!idPattern.test(b.requestId||"")||!a.branches.includes(b.branch)||!["Pattanakarn","Sathorn"].includes(b.branch))return fail(400,"Invalid bill or branch");
+ if(!staffCheckoutConfigured(a))return fail(503,"Live checkout is not configured.");
+ if(!b||!idPattern.test(b.requestId||"")||!a.branches.includes(b.branch)||b.branch!=="Pattanakarn")return fail(400,"Invalid bill or branch");
  if(!a.storehubEmployeeId)return fail(409,"Staff employee mapping required");
  // Only cash is enabled until the original StoreHub payment codes for other
  // methods have been confirmed. No payment gateway call or card data.
  if(b.method!=="cash"||b.confirmed!==true)return fail(400,"Confirm cash received");
+ if(!Array.isArray(b.items)||b.items.length!==1||b.items[0]?.qty!==1)return fail(400,"Pilot is limited to one coffee.");
  const key=keyOf(a,b.requestId);
  const prior=await getJSON(key);if(prior)return send(prior.state==="pending"?202:200,prior);
  const unresolved=await getJSON(activeKey(a));if(unresolved){const record=await getJSON(keyOf(a,unresolved.id));if(record)return send(record.state==="pending"?202:200,record);return fail(409,"Unresolved bill. Contact the manager.");}
+ if(await getJSON(pilotKey()))return fail(409,"Pilot already used. Do not accept another payment.");
  const lock="pos:staff-checkout-lock:"+b.branch;
  const ref="DCK-ST-"+createHash("sha256").update(String(a.id)+":"+b.requestId).digest("hex").slice(0,26);
  if(!await acquireCheckoutLock(lock,ref))return fail(409,"Another bill is being saved. Please wait.");
@@ -92,11 +117,17 @@ export async function checkout(a,b){
   if(stores.length!==1)return fail(409,"Branch store mapping is ambiguous");
   const storeId=stores[0].id;
   const [products,inventory]=await Promise.all([get("products"),get("inventory/"+encodeURIComponent(String(storeId)))]);
-  let pricing;try{pricing=checkoutPricing(products,inventory,b.items);}catch(e){return fail(409,e.message);}
-  if(b.total!==pricing.total||!Number.isFinite(b.cashGiven)||b.cashGiven<pricing.total||b.cashGiven>1000000||money(b.cashGiven)!==b.cashGiven)return fail(409,"Total changed or cash is insufficient");
+  let pricing;try{
+   // The allowlist is enforced server-side on the fresh upstream catalogue.
+   // A client cannot override it by crafting a checkout request.
+   pricing=checkoutPricing(products,inventory,b.items);
+   const allowedIds=new Set(products.filter(staffCheckoutProductAllowed).map(p=>String(p.id)));
+   if(pricing.items.some(i=>!allowedIds.has(i.id)))return fail(403,"Product not approved for Staff checkout.");
+  }catch(e){return fail(409,e.message);}
+  if(pricing.total!==Number(process.env.STAFF_CHECKOUT_PILOT_TOTAL)||b.total!==pricing.total||!Number.isFinite(b.cashGiven)||b.cashGiven<pricing.total||b.cashGiven>1000000||money(b.cashGiven)!==b.cashGiven)return fail(409,"Total changed or cash is insufficient");
   const receipt={ref,createdAt:new Date().toISOString(),branch:b.branch,staff:a.name,method:"cash",cashGiven:b.cashGiven,change:money(b.cashGiven-pricing.total),...pricing};
   const pending={state:"pending",ref,requestId:b.requestId,createdAt:receipt.createdAt,receipt,storeId,employeeId:a.storehubEmployeeId};
-  if(!await claimStaffCheckout(key,pending,activeKey(a))){const cur=await getJSON(activeKey(a));const stored=await getJSON(key)||(cur&&await getJSON(keyOf(a,cur.id)));return stored?send(stored.state==="pending"?202:200,stored):fail(409,"Unresolved bill. Contact the manager.");}
+  if(!await claimStaffCheckout(key,pending,activeKey(a),pilotKey())){const cur=await getJSON(activeKey(a));const stored=await getJSON(key)||(cur&&await getJSON(keyOf(a,cur.id)));return stored?send(stored.state==="pending"?202:200,stored):fail(409,"Unresolved bill. Contact the manager.");}
   // A timeout or 5xx might mean the upstream received the bill. Never send
   // it again automatically. The durable reservation remains pending.
   let response;
@@ -115,7 +146,7 @@ export async function checkout(a,b){
   let result;try{result=await response.json();}catch{return send(202,pending);}
   const received=result?.data??result?.transaction??result;
   if(!matches(received,pending))return send(202,pending);
-  const saved={...pending,state:"saved",receipt};
+  const saved={...pending,state:"saved",receipt:{...receipt,storehubBillId:String(received.id??received.transactionId??received._id)}};
   try{await saveStaffCheckout(key,saved,activeKey(a));}catch{return send(202,pending);}
   return send(200,saved);
  }finally{try{await releaseCheckoutLock(lock,ref);}catch{}}

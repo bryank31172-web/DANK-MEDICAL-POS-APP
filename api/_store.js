@@ -135,10 +135,10 @@ return cjson.encode({ok=true,state=state})
 // Atomic durable checkout reservation. No fallback to process-local storage:
 // once an external payment is acknowledged, a timeout must never create a
 // second transaction or silently drop the bill.
-export async function claimStaffCheckout(key, value, activeKey) {
+export async function claimStaffCheckout(key, value, activeKey, pilotKey) {
   if (!usingRedis()) throw new Error("Checkout storage unavailable");
-  const script="if redis.call('EXISTS',KEYS[1]) == 1 or redis.call('EXISTS',KEYS[2]) == 1 then return 0 end redis.call('SET',KEYS[1],ARGV[1],'EX',63072000) redis.call('SET',KEYS[2],ARGV[2],'EX',63072000) return 1";
-  return Number(await redis(["EVAL",script,"2",key,activeKey,JSON.stringify(value),JSON.stringify({id:value.requestId})]))===1;
+  const script="if redis.call('EXISTS',KEYS[1]) == 1 or redis.call('EXISTS',KEYS[2]) == 1 or redis.call('EXISTS',KEYS[3]) == 1 then return 0 end redis.call('SET',KEYS[1],ARGV[1],'EX',63072000) redis.call('SET',KEYS[2],ARGV[2],'EX',63072000) redis.call('SET',KEYS[3],ARGV[2],'EX',63072000) return 1";
+  return Number(await redis(["EVAL",script,"3",key,activeKey,pilotKey,JSON.stringify(value),JSON.stringify({id:value.requestId})]))===1;
 }
 export async function saveStaffCheckout(key, value, activeKey) {
   if (!usingRedis()) throw new Error("Checkout storage unavailable");
