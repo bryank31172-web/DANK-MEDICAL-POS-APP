@@ -33,10 +33,10 @@ const bkkDate = d => Number.isFinite(d) ? new Date(d+7*3600000).toISOString().sl
 const n = x => Number.isFinite(+x) ? +x : 0;
 const qty = x => n(x.quantityOnHand ?? x.qty ?? x.quantity ?? x.stock ?? x.onHand);
 const money = x => Math.round(x*100)/100;
-const staffCost = raw => {
+const staffCost = (raw,multiplier) => {
   // A missing cost is not a zero-cost item. No guessed or inferred value.
   if(raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) || Number(raw)<=0) return null;
-  return money(Number(raw)*1.10);
+  return money(Number(raw)*multiplier);
 };
 
 export async function ownStock(a, branch) {
@@ -53,7 +53,7 @@ export async function ownStock(a, branch) {
   // transformed staff cost, never the raw StoreHub cost or other private values.
   return {available:true,items:[...counts].map(([id,quantity])=>{
     const p=names.get(id);
-    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||""),quantity,price:Math.round(n(p.unitPrice)*1.07),...(a.viewAdjustedCost ? {staffCost:staffCost(p.cost)}:{})} : null;
+    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||""),quantity,price:Math.round(n(p.unitPrice)*1.07),...(a.viewAdjustedCost ? {staffCost:staffCost(p.cost,a.staffCostMultiplier)}:{})} : null;
   }).filter(Boolean).sort((x,y)=>x.name.localeCompare(y.name))};
 }
 export async function ownSales(a, branch) {
