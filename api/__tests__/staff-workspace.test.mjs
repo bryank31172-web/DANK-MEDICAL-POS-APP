@@ -40,7 +40,7 @@ r=await run(workspace,req("GET","/api/staff-workspace?action=profile",wc));asser
 assert.equal(r.body.profile.storehubEmployeeId,undefined);assert.equal(r.body.profile.staffCostMultiplier,undefined);
 r=await run(workspace,req("GET","/api/staff-workspace?action=stock&branch=Bars",wc));assert.equal(r.code,403);
 r=await run(workspace,req("GET","/api/staff-workspace?action=stock&branch=Pattanakarn",wc));
-assert.equal(r.code,200);assert.equal(r.body.items[0].quantity,7);assert.equal(r.body.items[0].price,107);assert.equal(r.body.items[0].staffCost,23);assert.equal(r.body.items[0].cost,undefined);assert.equal(r.body.items[0].privateSupplier,undefined);
+assert.equal(r.code,200);assert.equal(r.body.items[0].quantity,7);assert.equal(r.body.items[0].price,107);assert.equal(r.body.items[0].staffCost,23);assert.equal(r.body.items[0].cost,undefined);assert.equal(r.body.items[0].privateSupplier,undefined);assert.match(r.body.items[0].image,/^\/assets\/products\/generated-fallbacks\/retail.webp$/);assert.equal(r.body.items[0].unit,"pc");
 r=await run(workspace,req("GET","/api/staff-workspace?action=sales&branch=Pattanakarn",wc));
 assert.equal(r.body.total,45);assert.equal(r.body.bills,1);assert.equal(r.body.refunds,5);assert.equal(r.body.items,undefined);
 r=await run(workspace,req("GET","/api/staff-workspace?action=stock&branch=Pattanakarn",lc));assert.equal(r.body.items[0].staffCost,undefined);
