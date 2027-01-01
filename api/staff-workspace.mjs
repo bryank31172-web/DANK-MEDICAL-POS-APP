@@ -32,6 +32,12 @@ async function scopedStores(a) {
 const bkkDate = d => Number.isFinite(d) ? new Date(d+7*3600000).toISOString().slice(0,10) : "";
 const n = x => Number.isFinite(+x) ? +x : 0;
 const qty = x => n(x.quantityOnHand ?? x.qty ?? x.quantity ?? x.stock ?? x.onHand);
+const money = x => Math.round(x*100)/100;
+const staffCost = raw => {
+  // A missing cost is not a zero-cost item. No guessed or inferred value.
+  if(raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) || Number(raw)<=0) return null;
+  return money(Number(raw)*1.10);
+};
 
 export async function ownStock(a, branch) {
   const stores = (await scopedStores(a)).filter(s=>branchOf(s)===branch);
@@ -43,11 +49,11 @@ export async function ownStock(a, branch) {
     const id=String(row.productId??row.id??"");
     if (id) counts.set(id,(counts.get(id)||0)+qty(row));
   }
-  // Every field is explicitly allowed: cost, margin, supplier, and unrelated
-  // store details are omitted even when upstream adds new columns.
+  // Only explicitly allowed fields. An authorized staff account gets the
+  // transformed staff cost, never the raw StoreHub cost or other private values.
   return {available:true,items:[...counts].map(([id,quantity])=>{
     const p=names.get(id);
-    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||""),quantity,price:Math.round(n(p.unitPrice)*1.07)} : null;
+    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||""),quantity,price:Math.round(n(p.unitPrice)*1.07),...(a.viewAdjustedCost ? {staffCost:staffCost(p.cost)}:{})} : null;
   }).filter(Boolean).sort((x,y)=>x.name.localeCompare(y.name))};
 }
 export async function ownSales(a, branch) {
@@ -73,6 +79,40 @@ export async function ownSales(a, branch) {
   }
   return {available:true,date,total:Math.round(total*100)/100,bills,refunds:Math.round(refunds*100)/100};
 }
+// Return totals only, from the selected authorized branches, for a Bangkok
+// calendar day. Refuse partial pagination, never report an incomplete zero.
+export async function branchSales(a, branch, date) {
+  const stores=(await scopedStores(a)).filter(s=>branch==="all"||branchOf(s)===branch);
+  const byStore=new Map(stores.map(s=>[String(s.id),branchOf(s)]));
+  const branches=(branch==="all"?a.branches:[branch]);
+  if(!branches.every(b=>[...byStore.values()].includes(b)))return {available:false,reason:"branch_unmapped"};
+  const start=new Date(date+"T00:00:00+07:00"),end=new Date(start.getTime()+86400000);
+  const seen=new Set(),result=new Map(branches.map(b=>[b,{branch:b,total:0,bills:0,refunds:0}]));
+  let complete=false;
+  for(let page=1;page<=50;page++){
+    const query=new URLSearchParams({from:start.toISOString(),to:end.toISOString(),page:String(page),limit:"100"});
+    const rows=await sh("transactions?"+query);
+    let added=0;
+    for(const t of rows){
+      const id=t.id??t.transactionId??t.refId??t._id;
+      const ts=t.transactionTime??t.createdAt??t.date;
+      if(!id||seen.has(String(id)))continue;
+      seen.add(String(id));added++;
+      if(bkkDate(Date.parse(ts))!==date)continue;
+      const r=result.get(byStore.get(String(t.storeId??"")));
+      if(!r)continue;
+      const type=String(t.transactionType??t.type??"sale").toLowerCase();
+      if(/void|cancel/.test(type)||t.isVoid===true)continue;
+      if(/refund|return/.test(type)){r.refunds+=Math.abs(n(t.total));r.total-=Math.abs(n(t.total));}
+      else if(type==="sale"||type==="sales"||type===""){r.total+=n(t.total);r.bills++;}
+    }
+    if(rows.length<100){complete=true;break;}
+    if(!added)break;
+  }
+  if(!complete)throw new Error("Incomplete sales");
+  const summaries=[...result.values()].map(r=>({...r,total:money(r.total),refunds:money(r.refunds)}));
+  return {available:true,date,summaries,total:money(summaries.reduce((v,r)=>v+r.total,0)),bills:summaries.reduce((v,r)=>v+r.bills,0),refunds:money(summaries.reduce((v,r)=>v+r.refunds,0))};
+}
 const keyOf = a => "pos:staff-shift:"+encodeURIComponent(String(a.id));
 function safeShift(v) {
   const row = x=>x&&typeof x==="object" ? {branch:String(x.branch||""),inAt:String(x.inAt||""),...(x.outAt?{outAt:String(x.outAt),note:String(x.note||"")}:{})}:null;
@@ -90,6 +130,14 @@ export default async function handler(req,res){
       if(action==="shifts"){
         if(!usingRedis())return res.status(503).json({error:"Shift tracking is not configured"});
         return res.status(200).json({ok:true,...safeShift(await getJSON(keyOf(a)))});
+      }
+      if(action==="branch-sales"){
+        if(!a.viewBranchSales)return res.status(403).json({error:"Branch sales not authorized"});
+        const branch=u.searchParams.get("branch")||"all";
+        if(branch!=="all"&&!a.branches.includes(branch))return res.status(403).json({error:"Branch not authorized"});
+        const date=u.searchParams.get("date")||bkkDate(Date.now());
+        if(!/^20\d{2}-\d{2}-\d{2}$/.test(date)||bkkDate(Date.parse(date+"T00:00:00+07:00"))!==date||date>bkkDate(Date.now()))return res.status(400).json({error:"Invalid sales date"});
+        return res.status(200).json({ok:true,...await branchSales(a,branch,date)});
       }
       if(!["stock","sales"].includes(action))return res.status(400).json({error:"Unknown action"});
       const branch=u.searchParams.get("branch");
