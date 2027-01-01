@@ -25,6 +25,8 @@ function account(pin, raw) {
     pin: String(pin), id: raw.id, name: String(raw.name || "Staff"),
     role: access === "staff" ? "staff" : role, access, branches,
     storehubEmployeeId: raw.storehubEmployeeId ? String(raw.storehubEmployeeId) : "",
+    ...(access==="staff" && raw.viewBranchSales===true ? {viewBranchSales:true} : {}),
+    ...(access==="staff" && raw.viewAdjustedCost===true ? {viewAdjustedCost:true} : {}),
   };
 }
 function accounts() {
@@ -47,7 +49,7 @@ export function lookupAccount(pin) {
   return matches.length === 1 ? matches[0] : null;
 }
 export function publicAccount(a) {
-  return { id:a.id, name:a.name, role:a.role, accessMode:a.access, branches:a.branches };
+  return { id:a.id, name:a.name, role:a.role, accessMode:a.access, branches:a.branches, ...(a.viewBranchSales ? {viewBranchSales:true}:{}), ...(a.viewAdjustedCost ? {viewAdjustedCost:true}:{}) };
 }
 function fingerprint(a) { return mac("pos-account-v1", JSON.stringify(a)); }
 export function issueSession(a) {
