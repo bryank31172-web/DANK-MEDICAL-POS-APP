@@ -5,6 +5,8 @@ import { requireStaffSession, publicAccount } from "./_pos-session.mjs";
 import { getJSON, updateStaffShift, usingRedis } from "./_store.js";
 import { requireRate } from "./_ratelimit.js";
 import { staffAsk } from "./_staff-ai.mjs";
+import { checkout, checkoutStatus } from "./_staff-checkout.mjs";
+import { applyPhotos, generatedPhotoFor } from "./_photos.js";
 
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g,"");
 export function branchOf(store) {
@@ -51,10 +53,11 @@ export async function ownStock(a, branch) {
   }
   // Only explicitly allowed fields. An authorized staff account gets the
   // transformed staff cost, never the raw StoreHub cost or other private values.
-  return {available:true,items:[...counts].map(([id,quantity])=>{
+  const rows=[...counts].map(([id,quantity])=>{
     const p=names.get(id);
-    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||""),quantity,price:Math.round(n(p.unitPrice)*1.07),...(a.viewAdjustedCost ? {staffCost:staffCost(p.cost,a.staffCostMultiplier)}:{})} : null;
-  }).filter(Boolean).sort((x,y)=>x.name.localeCompare(y.name))};
+    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||"Other"),unit:/weed|flower|top|hash|bud/i.test(String(p.category||"")+" "+String(p.name||"").slice(0,30))?"g":"pc",quantity,price:Math.round(n(p.unitPrice)*1.07),...(a.viewAdjustedCost ? {staffCost:staffCost(p.cost,a.staffCostMultiplier)}:{})} : null;
+  }).filter(Boolean).sort((x,y)=>x.name.localeCompare(y.name));
+  return {available:true,items:(await applyPhotos(rows)).map(p=>({...p,fallbackImage:generatedPhotoFor(p)}))};
 }
 export async function ownSales(a, branch) {
   const stores=(await scopedStores(a)).filter(s=>branchOf(s)===branch);
@@ -127,6 +130,7 @@ export default async function handler(req,res){
   try{
     if(req.method==="GET"){
       if(action==="profile")return res.status(200).json({ok:true,profile:publicAccount(a)});
+      if(action==="checkout-status"){const result=await checkoutStatus(a,u.searchParams.get("id"));return res.status(result.status).json(result.body);}
       if(action==="shifts"){
         if(!usingRedis())return res.status(503).json({error:"Shift tracking is not configured"});
         return res.status(200).json({ok:true,...safeShift(await getJSON(keyOf(a)))});
@@ -148,6 +152,7 @@ export default async function handler(req,res){
     if(req.method==="POST"){
       if(!requireSameOrigin(req,res))return;
       let b=req.body;if(typeof b==="string"){try{b=JSON.parse(b);}catch{b={};}}b=b||{};
+      if(action==="checkout"){const result=await checkout(a,b);return res.status(result.status).json(result.body);}
       if(action==="ask"){
         const result=await staffAsk(a,b);
         return res.status(result.status).json(result.answer?{ok:true,answer:result.answer,source:result.source}:{error:result.error});

@@ -3,6 +3,7 @@
 import { bump, usingRedis } from "./_store.js";
 const guide = `Staff Access manual:
 - Sign in using your own six-digit Staff PIN and verify your account name. Select an authorized work branch (Branch).
+- POS: search a product, tap it to add to the cart, edit quantities, and review the total. If the account has live checkout enabled, enter actual cash received, confirm receipt and complete sale. If status is unconfirmed, check the original bill; never collect payment twice.
 - My shift: Clock in at the actual start of work. Verify branch and timestamp. One shift can be open at a time.
 - Clock out: enter a nonempty shift summary with tasks, issues and handover, tap Clock out, and confirm Saved. Clock out at the same branch. Sign out on shared devices.
 - My sales: select your branch and Refresh. Shows your own daily sales and bills. Authorized accounts may also open Dashboard or Reports for totals of their assigned branches only.
@@ -28,6 +29,7 @@ export async function staffAsk(account, body) {
   if(personal.test(q)) return {status:400,error:"Do not include PINs, phone numbers, IDs or email addresses / ห้ามใส่ PIN หรือข้อมูลส่วนบุคคล"};
   if(account.viewAdjustedCost && /^(?:ดูราคาต้นทุน(?:สินค้า)?(?:ที่ไหน|อย่างไร)?|ต้นทุนสินค้าอยู่หน้าไหน|where (?:can i|do i) (?:see|find) (?:the )?(?:product )?cost)[?？\s]*$/i.test(q))return {status:200,answer:"เปิด Stock แล้วค้นหาสินค้าเพื่อดูราคาขายและราคาต้นทุนที่ Staff ได้รับอนุญาต / Open Stock and search a product for the selling price and authorized staff cost.",source:"SOP"};
   if(restricted.test(q)) return {status:200,answer:"ข้อมูลนี้เป็นสิทธิ์ Management กรุณาติดต่อผู้จัดการ / This information is restricted to management. Please contact your manager.",source:"SOP"};
+  if(/คีย์บิล|ปิดบิล|บันทึกขาย|คิดเงิน|checkout|complete sale|cash received/i.test(q))return {status:200,answer:account.canCheckout&&process.env.STAFF_CHECKOUT_ENABLED==="1"?"เปิด POS ค้นหาและเลือกสินค้า ปรับจำนวน ตรวจยอดรวม กรอกเงินสดที่รับจริง ยืนยันรับเงิน แล้วกดบันทึกขาย หากยังไม่ยืนยันให้ตรวจสถานะบิลเดิม ห้ามบันทึกซ้ำ / Open POS, build the cart, verify the total, enter cash received, confirm and complete sale. Check the same bill if unconfirmed; never submit a new bill.":"เปิด POS เพื่อจัดตะกร้าได้ แต่ยังไม่เปิดปิดบิลจริง ใช้เครื่องขายเดิมตามผู้จัดการแนะนำ / The POS cart is available; live checkout is not enabled. Use the existing till.",source:"SOP"};
   if(/ยอดขายรวม|ยอดขายสาขา|branch sales|branch total/i.test(q))return {status:200,answer:account.viewBranchSales?"เปิด Dashboard หรือ Reports เลือกวันที่และสาขาที่อนุญาต / Open Dashboard or Reports, select the date and an assigned branch.":"บัญชีนี้ดูยอดขายของตัวเองใน Shift เท่านั้น / Your account can see only your own sales in Shift.",source:"SOP"};
   const matched=faq.find(([re])=>re.test(q));
   if(matched)return {status:200,answer:matched[1],source:"SOP"};

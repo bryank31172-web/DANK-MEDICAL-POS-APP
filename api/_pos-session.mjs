@@ -26,6 +26,7 @@ function account(pin, raw) {
     role: access === "staff" ? "staff" : role, access, branches,
     storehubEmployeeId: raw.storehubEmployeeId ? String(raw.storehubEmployeeId) : "",
     ...(access==="staff" && raw.viewBranchSales===true ? {viewBranchSales:true} : {}),
+    ...(access==="staff" && raw.canCheckout===true ? {canCheckout:true} : {}),
     ...(access==="staff" && raw.viewAdjustedCost===true && typeof raw.staffCostMultiplier==="number" && Number.isFinite(raw.staffCostMultiplier) && raw.staffCostMultiplier>=1 && raw.staffCostMultiplier<=3 ? {viewAdjustedCost:true,staffCostMultiplier:raw.staffCostMultiplier} : {}),
   };
 }
@@ -49,7 +50,7 @@ export function lookupAccount(pin) {
   return matches.length === 1 ? matches[0] : null;
 }
 export function publicAccount(a) {
-  return { id:a.id, name:a.name, role:a.role, accessMode:a.access, branches:a.branches, ...(a.viewBranchSales ? {viewBranchSales:true}:{}), ...(a.viewAdjustedCost ? {viewAdjustedCost:true}:{}) };
+  return { id:a.id, name:a.name, role:a.role, accessMode:a.access, branches:a.branches, ...(a.viewBranchSales ? {viewBranchSales:true}:{}), ...(a.viewAdjustedCost ? {viewAdjustedCost:true}:{}), ...(a.canCheckout ? {canCheckout:true,checkoutEnabled:process.env.STAFF_CHECKOUT_ENABLED==="1"}:{}) };
 }
 function fingerprint(a) { return mac("pos-account-v1", JSON.stringify(a)); }
 export function issueSession(a) {
