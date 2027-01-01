@@ -2,9 +2,9 @@
 //
 // Access: this hands out the whole shop — products, transactions, customers,
 // employees, timesheets. It used to answer anyone who knew the URL. Now a
-// caller must either be a page served by this deployment (the POS itself) or
-// present STAFF_KEY, so pasting the address into a browser gets nothing.
-import { isStaff, requireSameOrigin } from "../_auth.js";
+// caller must have a signed management session or a dedicated private
+// integration credential.
+import { requireManagementData } from "../_pos-session.mjs";
 import { requireRate } from "../_ratelimit.js";
 
 const ALLOWED = ["products", "transactions", "customers", "inventory", "employees", "stores", "timesheets", "digest", "report", "sold"];
@@ -238,13 +238,14 @@ export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   if (req.method !== "GET") { res.status(405).json({ error: "GET only" }); return; }
   // the POS calls this from its own page; scripts may use STAFF_KEY instead
-  if (!isStaff(req) && !requireSameOrigin(req, res)) return;
+  if (!requireManagementData(req, res)) return;
   if (!(await requireRate(req, res, "storehub", 120, 60))) return;
   const user = process.env.STOREHUB_USER;
   const key = process.env.STOREHUB_KEY;
   const u = new URL(req.url, "https://local.host");
   const debug = u.searchParams.get("debug") === "1";
   u.searchParams.delete("debug");
+  u.searchParams.delete("key"); // integration credential must not be forwarded upstream
   let clean = decodeURIComponent(u.pathname)
     .replace(/^\/api\/storehub\/?/, "")
     .replace(/\/+$/, "")

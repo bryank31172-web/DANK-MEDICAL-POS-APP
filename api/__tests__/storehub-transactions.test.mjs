@@ -9,6 +9,7 @@ function mkRes() {
 
 process.env.STOREHUB_USER = "u";
 process.env.STOREHUB_KEY = "k";
+process.env.POS_REPORT_KEY = "fixture-key";
 
 const calls = [];
 globalThis.fetch = async (url) => {
@@ -31,7 +32,7 @@ const res = mkRes();
 await handler({
   method: "GET",
   url: "/api/storehub/transactions?from=2026-06-05&to=2026-09-02",
-  headers: { host: "pos.test", origin: "https://pos.test" },
+  headers: { host: "pos.test", origin: "https://pos.test", "x-pos-report-key":"fixture-key" },
   query: {},
 }, res);
 

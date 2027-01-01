@@ -3,11 +3,11 @@
    product mapping can be calibrated against your real catalogue after deploy.
    Staff-key protected; never exposed publicly. */
 import { shRaw, shConfigured, fetchStoreHubProducts } from "./_storehub.js";
-import { requireStaff } from "./_auth.js";
+import { requireManagementData } from "./_pos-session.mjs";
 
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
-  if (!requireStaff(req, res)) return;
+  if (!requireManagementData(req, res)) return;
   if (!shConfigured()) return res.status(200).json({ configured: false, note: "Set STOREHUB_STORE + STOREHUB_TOKEN" });
   try {
     const raw = await shRaw();

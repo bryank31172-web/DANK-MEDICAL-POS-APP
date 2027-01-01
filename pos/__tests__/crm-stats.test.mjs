@@ -9,7 +9,8 @@ const b=src.indexOf('  const [barPick,setBarPick]', a);
 const body=src.slice(a,b)
   .replace('React.useMemo(function(){','(function(){').replace('},[txHistory]);','})();')
   .replace('React.useCallback(function(c){','(function(c){').replace('},[custStats]);','});');
-const make=new Function('txHistory', body+'; return statsFor;');
+const helpers=src.slice(src.indexOf('  const crmKey='),src.indexOf('  const custSpendOf='));
+const make=new Function('txHistory','const products=[];'+helpers+body+'; return statsFor;');
 
 let pass=0,fail=0;
 const is=(g,w,n)=>{const ok=g===w;ok?pass++:fail++;console.log(`${ok?'✓':'✗'}  ${n}: got ${g}, want ${w}`);};
