@@ -22,7 +22,7 @@ for(const [width,height] of [[390,844],[1280,900]]){
    if(action==="ask"){assert.equal(route.request().postDataJSON().question,"How do I clock out?");return reply(route,200,{ok:true,answer:"Enter a shift summary and tap Clock out.",source:"SOP"});}
    if(action==="checkout-status")return reply(route,200,{ok:true,state:"none"});
    if(action==="checkout"){const q=route.request().postDataJSON();assert.equal(q.total,264);assert.equal(q.cashGiven,300);assert.equal(q.items[0].qty,2);return reply(route,200,{ok:true,state:"saved",requestId:q.requestId,branch:q.branch,receipt:{ref:"DCK-FIXTURE",branch:q.branch,createdAt:"2027-01-02T08:00:00Z",items:[{name:"Sathorn product",qty:2,lineTotal:240}],total:264,cashGiven:300,change:36}});}
-   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{id:"prod1",name:branch+" product",sku:"TEST",price:120,staffCost:44,quantity:5}]});
+   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{id:"prod1",name:branch+" product",sku:"TEST",price:120,staffCost:44,quantity:5,checkoutAllowed:true}]});
    if(action==="branch-sales")return reply(route,200,{ok:true,available:true,date:u.searchParams.get("date"),total:branch==="all"?300:150,bills:3,refunds:0,summaries:[{branch:branch==="all"?"Pattanakarn":branch,total:150,bills:3,refunds:0}]});
    if(action==="sales")return reply(route,200,{ok:true,available:true,date:"2027-01-01",total:100,bills:2,refunds:0});
    if(action==="shifts")return reply(route,200,{ok:true,open,history});
