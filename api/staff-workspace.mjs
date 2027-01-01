@@ -5,6 +5,7 @@ import { requireStaffSession, publicAccount } from "./_pos-session.mjs";
 import { getJSON, updateStaffShift, usingRedis } from "./_store.js";
 import { requireRate } from "./_ratelimit.js";
 import { staffAsk } from "./_staff-ai.mjs";
+import { checkout, checkoutStatus } from "./_staff-checkout.mjs";
 
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g,"");
 export function branchOf(store) {
@@ -127,6 +128,7 @@ export default async function handler(req,res){
   try{
     if(req.method==="GET"){
       if(action==="profile")return res.status(200).json({ok:true,profile:publicAccount(a)});
+      if(action==="checkout-status"){const result=await checkoutStatus(a,u.searchParams.get("id"));return res.status(result.status).json(result.body);}
       if(action==="shifts"){
         if(!usingRedis())return res.status(503).json({error:"Shift tracking is not configured"});
         return res.status(200).json({ok:true,...safeShift(await getJSON(keyOf(a)))});
@@ -148,6 +150,7 @@ export default async function handler(req,res){
     if(req.method==="POST"){
       if(!requireSameOrigin(req,res))return;
       let b=req.body;if(typeof b==="string"){try{b=JSON.parse(b);}catch{b={};}}b=b||{};
+      if(action==="checkout"){const result=await checkout(a,b);return res.status(result.status).json(result.body);}
       if(action==="ask"){
         const result=await staffAsk(a,b);
         return res.status(result.status).json(result.answer?{ok:true,answer:result.answer,source:result.source}:{error:result.error});
