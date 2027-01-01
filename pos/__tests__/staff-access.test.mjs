@@ -7,7 +7,7 @@ for(const [width,height] of [[390,844],[1280,900]]){
  const ctx=await b.newContext({viewport:{width,height}}),p=await ctx.newPage();
  const errs=[];p.on("pageerror",e=>errs.push(e.message));
  let logged=false,open=null,history=[];
- const profile={id:9,name:"Fixture Worker",role:"staff",accessMode:"staff",branches:["Pattanakarn","Sathorn"],viewAdjustedCost:true,viewBranchSales:true};
+ const profile={id:9,name:"Fixture Worker",role:"staff",accessMode:"staff",branches:["Pattanakarn","Sathorn"],viewAdjustedCost:true,viewBranchSales:true,canCheckout:true,checkoutEnabled:true};
  const reply=(route,status,body)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
  await p.route("**/api/staff-auth",async route=>{
    const q=route.request().postDataJSON()||{};
@@ -20,7 +20,9 @@ for(const [width,height] of [[390,844],[1280,900]]){
    if(!logged)return reply(route,401,{error:"Staff authentication required"});
    if(action==="profile")return reply(route,200,{ok:true,profile});
    if(action==="ask"){assert.equal(route.request().postDataJSON().question,"How do I clock out?");return reply(route,200,{ok:true,answer:"Enter a shift summary and tap Clock out.",source:"SOP"});}
-   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{name:branch+" product",sku:"TEST",price:120,staffCost:44,quantity:5}]});
+   if(action==="checkout-status")return reply(route,200,{ok:true,state:"none"});
+   if(action==="checkout"){const q=route.request().postDataJSON();assert.equal(q.total,264);assert.equal(q.cashGiven,300);assert.equal(q.items[0].qty,2);return reply(route,200,{ok:true,state:"saved",requestId:q.requestId,branch:q.branch,receipt:{ref:"DCK-FIXTURE",branch:q.branch,createdAt:"2027-01-02T08:00:00Z",items:[{name:"Sathorn product",qty:2,lineTotal:240}],total:264,cashGiven:300,change:36}});}
+   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{id:"prod1",name:branch+" product",sku:"TEST",price:120,staffCost:44,quantity:5}]});
    if(action==="branch-sales")return reply(route,200,{ok:true,available:true,date:u.searchParams.get("date"),total:branch==="all"?300:150,bills:3,refunds:0,summaries:[{branch:branch==="all"?"Pattanakarn":branch,total:150,bills:3,refunds:0}]});
    if(action==="sales")return reply(route,200,{ok:true,available:true,date:"2027-01-01",total:100,bills:2,refunds:0});
    if(action==="shifts")return reply(route,200,{ok:true,open,history});
@@ -42,6 +44,14 @@ for(const [width,height] of [[390,844],[1280,900]]){
  await p.locator("#moreBtn").click();await p.locator("#moreMenu [data-view=dashboard]").click();await expect(p,"#branchTotal",/300/);await p.locator("#salesScope").selectOption("Sathorn");await expect(p,"#branchTotal",/150/);await p.locator("[data-view=inventory]").click();await p.locator("#branch").selectOption("Sathorn");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#search").fill("missing");await expect(p,"#stockMsg",/No items/);await p.locator("#search").fill("TEST");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#refresh").click();await expect(p,"#status",/Refresh complete/);
+ await p.locator("#tabs [data-view=pos]").click();
+ await p.locator("#posProducts button").first().click();await expect(p,"#cartTotal",/132/);
+ await p.locator("#cartItems button[aria-label^='เพิ่มจำนวน']").click();await expect(p,"#cartTotal",/264/);
+ await p.locator("#cashGiven").fill("300");await expect(p,"#cashChange",/36/);
+ assert.equal(await p.locator("#checkoutBtn").isEnabled(),false);
+ await p.locator("#cashConfirm").check();await p.locator("#checkoutBtn").click();await expect(p,"#receiptDetails",/DCK-FIXTURE/);
+ await p.locator("#newSale").click();assert.equal(await p.locator("#receipt").isVisible(),false);checks++;
+
  await p.locator("#tabs [data-view=shift]").click();await p.locator("#clock").click();await expect(p,"#clockState",/Sathorn/);
  await p.locator("#note").fill("Fixture shift handover");
  await p.locator("#clock").click();await expect(p,"#history",/Fixture shift handover/);
