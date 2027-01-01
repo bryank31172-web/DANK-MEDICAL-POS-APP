@@ -19,6 +19,7 @@ for(const [width,height] of [[390,844],[1280,900]]){
    const u=new URL(route.request().url()),action=u.searchParams.get("action"),branch=u.searchParams.get("branch");
    if(!logged)return reply(route,401,{error:"Staff authentication required"});
    if(action==="profile")return reply(route,200,{ok:true,profile});
+   if(action==="ask"){assert.equal(route.request().postDataJSON().question,"How do I clock out?");return reply(route,200,{ok:true,answer:"Enter a shift summary and tap Clock out.",source:"SOP"});}
    if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{name:branch+" product",sku:"TEST",price:120,quantity:5}]});
    if(action==="sales")return reply(route,200,{ok:true,available:true,date:"2027-01-01",total:100,bills:2,refunds:0});
    if(action==="shifts")return reply(route,200,{ok:true,open,history});
@@ -36,6 +37,7 @@ for(const [width,height] of [[390,844],[1280,900]]){
  await expect(p,"#sales",/100/);await expect(p,"#stockRows",/Pattanakarn product/);
  assert.deepEqual(await p.locator("#branch option").allTextContents(),["Pattanakarn","Sathorn"]);checks++;
  const body=await p.locator("body").innerText();assert.doesNotMatch(body,/Profit|Finance|Cost Value|Management report|Payroll|Supplier/);checks++;
+ await p.locator("#aiQuestion").fill("How do I clock out?");await p.locator("#aiSend").click();await expect(p,"#aiAnswer",/SOP.*Clock out/);
  await p.locator("#branch").selectOption("Sathorn");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#search").fill("missing");await expect(p,"#stockMsg",/No items/);await p.locator("#search").fill("TEST");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#refresh").click();await expect(p,"#status",/Refresh complete/);

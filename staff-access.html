@@ -26,6 +26,10 @@
       <section class="card"><h2>ยอดขายของฉัน / My sales</h2><div id="sales" class="muted">กำลังโหลด...</div></section>
       <section class="card"><h2>กะของฉัน / My shift</h2><div id="clockState" class="muted">กำลังโหลด...</div><form id="clockForm" hidden><div id="noteBox" hidden><label for="note">รายงานปิดกะ / Shift summary</label><textarea id="note" maxlength="1000" placeholder="สรุปงานที่ทำ ปัญหา และสิ่งที่ต้องส่งต่อ"></textarea></div><button id="clock" class="primary" type="submit"></button></form><p id="shiftMsg" role="status"></p></section>
     </div>
+    <section class="card" id="staffAI"><h2>ถาม AI / Staff AI</h2><p class="muted">ถามวิธีใช้งานและ SOP พนักงานเท่านั้น ไม่สามารถดูข้อมูลฝ่ายบริหารหรือแก้ไขข้อมูลได้ / Ask about staff procedures only. No management access or data changes.</p>
+      <form id="aiForm"><div><label for="aiQuestion">คำถาม / Question</label><textarea id="aiQuestion" maxlength="500" required placeholder="เช่น ปิดกะอย่างไร? / How do I clock out?"></textarea></div>
+      <p class="muted">ห้ามใส่ PIN ข้อมูลลูกค้า หรือข้อมูลส่วนบุคคล / Never enter PINs, customer or personal information.</p><button id="aiSend" class="primary" type="submit">ถาม AI / Ask AI</button></form>
+      <p id="aiAnswer" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px"></p></section>
     <section class="card"><h2>สต็อกสาขา / Branch stock</h2><div class="row"><div class="grow"><label for="search">ค้นหาสินค้า / Search</label><input id="search" type="search" placeholder="ชื่อสินค้า / SKU"></div></div><p id="stockMsg" class="muted" role="status"></p><div class="scroll"><table id="stockTable" hidden><thead><tr><th>สินค้า / Product</th><th>ราคา / Price</th><th>จำนวน / Qty</th></tr></thead><tbody id="stockRows"></tbody></table></div></section>
     <section class="card"><h2>ประวัติกะของฉัน / My shift history</h2><div id="history" class="muted"></div></section>
     <section class="card"><h2>ตารางกะ / Schedule</h2><p class="muted">ตารางกะที่อนุมัติใน POS เดิมยังไม่ได้เชื่อมกับ Staff Access นี้ / The approved schedule is not connected yet.</p></section>
@@ -36,7 +40,7 @@ const $=id=>document.getElementById(id);
 const clear=e=>e.replaceChildren();
 const elem=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
 const fmt=new Intl.NumberFormat("th-TH",{maximumFractionDigits:2});
-let profile=null,items=[],shift=null,requests=0,shiftRequest=0;
+let profile=null,items=[],shift=null,requests=0,shiftRequest=0,aiRequest=0;
 const clockTime=t=>{try{return new Intl.DateTimeFormat("th-TH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Bangkok"}).format(new Date(t));}catch{return "—";}};
 async function req(path,opts={}){
   const res=await fetch(path,{credentials:"same-origin",cache:"no-store",...opts});
@@ -46,7 +50,7 @@ async function req(path,opts={}){
 }
 const post=(path,body)=>req(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const url=(action,branch)=>"/api/staff-workspace?action="+encodeURIComponent(action)+(branch?"&branch="+encodeURIComponent(branch):"");
-function showLogin(message=""){profile=null;requests++;shiftRequest++;items=[];shift=null;$("workspace").hidden=true;$("login").hidden=false;$("pin").value="";$("loginMsg").textContent=message;$("loginBtn").disabled=false;}
+function showLogin(message=""){profile=null;requests++;shiftRequest++;aiRequest++;$("aiQuestion").value="";$("aiAnswer").textContent="";$("aiSend").disabled=false;items=[];shift=null;$("workspace").hidden=true;$("login").hidden=false;$("pin").value="";$("loginMsg").textContent=message;$("loginBtn").disabled=false;}
 function expired(error){if(error.status===401||error.status===403){showLogin("กรุณาเข้าสู่ระบบด้วย Staff PIN / Staff sign-in required");return true;}return false;}
 function showProfile(data){
   profile=data;
@@ -104,6 +108,14 @@ $("clockForm").addEventListener("submit",async e=>{
   const b=shift?shift.branch:$("branch").value;
   try{const d=await post(url("shift"),{action:shift?"out":"in",branch:b,note:$("note").value});renderShift(d);$("note").value="";$("shiftMsg").textContent="บันทึกแล้ว / Saved";}
   catch(error){if(!expired(error)){$("shiftMsg").textContent="บันทึกไม่สำเร็จ / "+error.message;$("clock").disabled=false;}}
+});
+$("aiForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!profile)return;
+  const q=$("aiQuestion").value.trim();if(!q)return;
+  const seq=++aiRequest;$("aiSend").disabled=true;$("aiAnswer").textContent="กำลังตอบ... / Thinking...";
+  try{const d=await post(url("ask"),{question:q});if(seq!==aiRequest)return;$("aiAnswer").textContent=(d.source==="AI"?"AI · ":"SOP · ")+d.answer;}
+  catch(error){if(seq===aiRequest&&!expired(error))$("aiAnswer").textContent=error.message;}
+  finally{if(seq===aiRequest)$("aiSend").disabled=false;}
 });
 req(url("profile")).then(d=>showProfile(d.profile)).catch(()=>showLogin());
 </script>

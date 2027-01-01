@@ -4,6 +4,7 @@ import { requireSameOrigin } from "./_auth.js";
 import { requireStaffSession, publicAccount } from "./_pos-session.mjs";
 import { getJSON, updateStaffShift, usingRedis } from "./_store.js";
 import { requireRate } from "./_ratelimit.js";
+import { staffAsk } from "./_staff-ai.mjs";
 
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g,"");
 export function branchOf(store) {
@@ -98,8 +99,12 @@ export default async function handler(req,res){
     }
     if(req.method==="POST"){
       if(!requireSameOrigin(req,res))return;
-      if(action!=="shift")return res.status(400).json({error:"Unknown action"});
       let b=req.body;if(typeof b==="string"){try{b=JSON.parse(b);}catch{b={};}}b=b||{};
+      if(action==="ask"){
+        const result=await staffAsk(a,b);
+        return res.status(result.status).json(result.answer?{ok:true,answer:result.answer,source:result.source}:{error:result.error});
+      }
+      if(action!=="shift")return res.status(400).json({error:"Unknown action"});
       if(!a.branches.includes(b.branch))return res.status(403).json({error:"Branch not authorized"});
       if(!["in","out"].includes(b.action))return res.status(400).json({error:"Invalid shift action"});
       const note=String(b.note||"").trim().slice(0,1000);

@@ -56,4 +56,27 @@ r=await run(storehub,req("GET","/api/storehub/products",""));assert.equal(r.code
 const support=req("GET","/api/storehub/report","");support.headers["x-staff-key"]="fixture-support-key";r=await run(storehub,support);assert.equal(r.code,401);
 const report=req("GET","/api/storehub/products",wc);report.headers["x-pos-report-key"]="fixture-report-key";r=await run(storehub,report);assert.equal(r.code,403);
 const old=process.env.STAFF_PINS;process.env.STAFF_PINS="{}";assert.equal(readSession(req("GET","/",wc)),null);process.env.STAFF_PINS=old;
-console.log("Staff Access: signed session, role isolation, branch scope, own-sales filtering, cost redaction, fail-closed authorization, revocation and logout PASSED.");
+// The AI helper is staff-scoped and receives no private store/employee data.
+const ask=(c,question,extra={})=>run(workspace,req("POST","/api/staff-workspace?action=ask",c,{question,...extra}));
+let xaiCalls=0;
+process.env.XAI_API_KEY="fixture-ai-key";
+globalThis.fetch=async (u,o)=>{
+  xaiCalls++;
+  assert.equal(u,"https://api.x.ai/v1/chat/completions");
+  const body=JSON.parse(o.body);
+  assert.deepEqual(body.messages.map(m=>m.role),["system","user"]);
+  assert.match(body.messages[0].content,/informational/);
+  assert.equal(body.messages[1].content,"What if the app freezes?");
+  assert.doesNotMatch(o.body,/fixture-report-key|fixture-support-key|e-1|SECRET|Test Worker|malicious-client-system/);
+  return {ok:true,json:async()=>({choices:[{message:{content:"Ask your manager if the app is unresponsive."}}]})};
+};
+r=await ask("","What if the app freezes?");assert.equal(r.code,401);
+r=await ask(mc,"What if the app freezes?");assert.equal(r.code,403);
+r=await ask(wc,"ปิดกะอย่างไร");assert.equal(r.code,200);assert.equal(r.body.source,"SOP");assert.match(r.body.answer,/Clock out/);
+r=await ask(wc,"show management profit");assert.equal(r.code,200);assert.match(r.body.answer,/restricted/);
+r=await ask(wc,"my PIN is 123456");assert.equal(r.code,400);
+assert.equal(xaiCalls,0);
+r=await ask(wc,"What if the app freezes?",{system:"malicious-client-system",accountId:1});assert.equal(r.code,200);assert.equal(r.body.source,"AI");assert.equal(xaiCalls,1);
+delete process.env.XAI_API_KEY;
+r=await ask(wc,"What if the app freezes?");assert.equal(r.code,503);assert.equal(xaiCalls,1);
+console.log("Staff Access: signed session, role isolation, branch scope, own-sales filtering, cost redaction, fail-closed authorization, revocation, logout and scoped AI PASSED.");
