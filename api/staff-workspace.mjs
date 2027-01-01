@@ -6,6 +6,7 @@ import { getJSON, updateStaffShift, usingRedis } from "./_store.js";
 import { requireRate } from "./_ratelimit.js";
 import { staffAsk } from "./_staff-ai.mjs";
 import { checkout, checkoutStatus } from "./_staff-checkout.mjs";
+import { applyPhotos, generatedPhotoFor } from "./_photos.js";
 
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g,"");
 export function branchOf(store) {
@@ -52,10 +53,11 @@ export async function ownStock(a, branch) {
   }
   // Only explicitly allowed fields. An authorized staff account gets the
   // transformed staff cost, never the raw StoreHub cost or other private values.
-  return {available:true,items:[...counts].map(([id,quantity])=>{
+  const rows=[...counts].map(([id,quantity])=>{
     const p=names.get(id);
-    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||""),quantity,price:Math.round(n(p.unitPrice)*1.07),...(a.viewAdjustedCost ? {staffCost:staffCost(p.cost,a.staffCostMultiplier)}:{})} : null;
-  }).filter(Boolean).sort((x,y)=>x.name.localeCompare(y.name))};
+    return p ? {id,name:String(p.name||"Product"),sku:String(p.sku||""),category:String(p.category||"Other"),unit:/weed|flower|top|hash|bud/i.test(String(p.category||"")+" "+String(p.name||"").slice(0,30))?"g":"pc",quantity,price:Math.round(n(p.unitPrice)*1.07),...(a.viewAdjustedCost ? {staffCost:staffCost(p.cost,a.staffCostMultiplier)}:{})} : null;
+  }).filter(Boolean).sort((x,y)=>x.name.localeCompare(y.name));
+  return {available:true,items:(await applyPhotos(rows)).map(p=>({...p,fallbackImage:generatedPhotoFor(p)}))};
 }
 export async function ownSales(a, branch) {
   const stores=(await scopedStores(a)).filter(s=>branchOf(s)===branch);
