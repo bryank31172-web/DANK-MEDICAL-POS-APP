@@ -7,7 +7,7 @@ for(const [width,height] of [[390,844],[1280,900]]){
  const ctx=await b.newContext({viewport:{width,height}}),p=await ctx.newPage();
  const errs=[];p.on("pageerror",e=>errs.push(e.message));
  let logged=false,open=null,history=[];
- const profile={id:9,name:"Fixture Worker",role:"staff",accessMode:"staff",branches:["Pattanakarn","Sathorn"]};
+ const profile={id:9,name:"Fixture Worker",role:"staff",accessMode:"staff",branches:["Pattanakarn","Sathorn"],viewAdjustedCost:true,viewBranchSales:true};
  const reply=(route,status,body)=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(body)});
  await p.route("**/api/staff-auth",async route=>{
    const q=route.request().postDataJSON()||{};
@@ -20,7 +20,8 @@ for(const [width,height] of [[390,844],[1280,900]]){
    if(!logged)return reply(route,401,{error:"Staff authentication required"});
    if(action==="profile")return reply(route,200,{ok:true,profile});
    if(action==="ask"){assert.equal(route.request().postDataJSON().question,"How do I clock out?");return reply(route,200,{ok:true,answer:"Enter a shift summary and tap Clock out.",source:"SOP"});}
-   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{name:branch+" product",sku:"TEST",price:120,quantity:5}]});
+   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{name:branch+" product",sku:"TEST",price:120,staffCost:44,quantity:5}]});
+   if(action==="branch-sales")return reply(route,200,{ok:true,available:true,date:u.searchParams.get("date"),total:branch==="all"?300:150,bills:3,refunds:0,summaries:[{branch:branch==="all"?"Pattanakarn":branch,total:150,bills:3,refunds:0}]});
    if(action==="sales")return reply(route,200,{ok:true,available:true,date:"2027-01-01",total:100,bills:2,refunds:0});
    if(action==="shifts")return reply(route,200,{ok:true,open,history});
    if(action==="shift"){
@@ -34,17 +35,26 @@ for(const [width,height] of [[390,844],[1280,900]]){
  await p.goto("http://127.0.0.1:8799/staff-access.html");
  await p.locator("#pin").fill("111111");await p.locator("#loginBtn").click();await expect(p,"#loginMsg",/Sign-in failed/);
  await p.locator("#pin").fill("345678");await p.locator("#loginBtn").click();await expect(p,"#name",/Fixture Worker/);
- await expect(p,"#sales",/100/);await expect(p,"#stockRows",/Pattanakarn product/);
+ await expect(p,"#sales",/100/);await p.locator("[data-view=inventory]").click();await expect(p,"#stockRows",/Pattanakarn product/);await expect(p,"#stockRows",/฿44/);await expect(p,"#stockRows",/฿120/);
  assert.deepEqual(await p.locator("#branch option").allTextContents(),["Pattanakarn","Sathorn"]);checks++;
- const body=await p.locator("body").innerText();assert.doesNotMatch(body,/Profit|Finance|Cost Value|Management report|Payroll|Supplier/);checks++;
- await p.locator("#aiQuestion").fill("How do I clock out?");await p.locator("#aiSend").click();await expect(p,"#aiAnswer",/SOP.*Clock out/);
- await p.locator("#branch").selectOption("Sathorn");await expect(p,"#stockRows",/Sathorn product/);
+ const body=await p.locator("body").innerText();assert.doesNotMatch(body,/Profit|Finance|Management report|Payroll|Supplier|ค่าใช้จ่าย|เงินเดือน|กำไร/);checks++;
+ await p.locator("#moreBtn").click();await p.locator("#moreMenu [data-view=assistant]").click();await p.locator("#aiQuestion").fill("How do I clock out?");await p.locator("#aiSend").click();await expect(p,"#aiAnswer",/SOP.*Clock out/);
+ await p.locator("#moreBtn").click();await p.locator("#moreMenu [data-view=dashboard]").click();await expect(p,"#branchTotal",/300/);await p.locator("#salesScope").selectOption("Sathorn");await expect(p,"#branchTotal",/150/);await p.locator("[data-view=inventory]").click();await p.locator("#branch").selectOption("Sathorn");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#search").fill("missing");await expect(p,"#stockMsg",/No items/);await p.locator("#search").fill("TEST");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#refresh").click();await expect(p,"#status",/Refresh complete/);
- await p.locator("#clock").click();await expect(p,"#clockState",/Sathorn/);
+ await p.locator("#tabs [data-view=shift]").click();await p.locator("#clock").click();await expect(p,"#clockState",/Sathorn/);
  await p.locator("#note").fill("Fixture shift handover");
  await p.locator("#clock").click();await expect(p,"#history",/Fixture shift handover/);
  assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);checks++;
+ // The master-style operations menu remains navigable without pretending
+ // that disconnected modules have data. Exercise each within Staff scope.
+ for(const view of ["pos","crm","orders","work","workshifts","kitchen","scale","bar","marketing","suggest","staff","reports"]){
+   const tab=p.locator('#tabs [data-view="'+view+'"]');
+   if(await tab.count()&&await tab.isVisible())await tab.click();
+   else {await p.locator("#moreBtn").click();await p.locator('#moreMenu [data-view="'+view+'"]').click();}
+   assert.equal(await p.locator("[data-page]:visible").count(),1);checks++;
+   assert.equal(await p.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),true);checks++;
+ }
  await p.locator("#logout").click();await p.locator("#pin").waitFor();assert.equal(await p.locator("#workspace").isVisible(),false);checks++;
  assert.deepEqual(errs,[]);checks++;
  await ctx.close();
