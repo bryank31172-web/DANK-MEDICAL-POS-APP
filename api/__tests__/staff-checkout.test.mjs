@@ -3,7 +3,7 @@ process.env.UPSTASH_REDIS_REST_URL="https://redis.test";
 process.env.UPSTASH_REDIS_REST_TOKEN="fixture";
 process.env.STOREHUB_USER="fixture";
 process.env.STOREHUB_KEY="fixture";
-const {checkout,checkoutStatus,checkoutPricing}=await import("../_staff-checkout.mjs");
+const {checkout,checkoutStatus,checkoutPricing,staffCheckoutProductAllowed,staffCheckoutConfigured}=await import("../_staff-checkout.mjs");
 const a={id:4,name:"Test cashier",canCheckout:true,branches:["Pattanakarn","Sathorn"],storehubEmployeeId:"e1"};
 const products=[{id:"p1",name:"Coffee",unitPrice:100,cost:25},{id:"p2",name:"Snack",unitPrice:20,cost:10}];
 const inventory=[{productId:"p1",quantityOnHand:10},{productId:"p2",quantityOnHand:5}];
@@ -12,7 +12,7 @@ globalThis.fetch=async(url,opt={})=>{
  if(url==="https://redis.test"){const [cmd,k,v,...rest]=JSON.parse(opt.body);let result=null;
    if(cmd==="GET")result=key.get(k)||null;else if(cmd==="SET"){if(!rest.includes("NX")||!key.has(k)){key.set(k,v);result="OK";}}
    else if(cmd==="EVAL"){
-    if(v==="2"){const [record,active,recordValue,activeValue]=rest;
+    if(v==="3"){const [record,active,pilot,recordValue,activeValue]=rest;if(key.has(record)||key.has(active)||key.has(pilot))result=0;else{key.set(record,recordValue);key.set(active,activeValue);key.set(pilot,activeValue);result=1;}}else if(v==="2"){const [record,active,recordValue,activeValue]=rest;
      if(k.includes("EXISTS")){if(key.has(record)||key.has(active))result=0;else{key.set(record,recordValue);key.set(active,activeValue);result=1;}}
      else{key.set(record,recordValue);if(key.get(active)===activeValue)key.delete(active);result=1;}
     }else{if(key.get(rest[0])===rest[1])key.delete(rest[0]);result=1;}
@@ -36,7 +36,23 @@ assert.throws(()=>checkoutPricing(products,inventory,[{id:"p1",price:1,qty:1}]),
 assert.throws(()=>checkoutPricing(products,inventory,[{id:"p1",price:107,qty:11}]),/stock changed/);
 assert.throws(()=>checkoutPricing(products,inventory,[body.items[0],body.items[0]]),/Invalid/);
 assert.equal((await checkout(a,body)).status,503);
-process.env.STAFF_CHECKOUT_ENABLED="1";
+process.env.STAFF_CHECKOUT_PILOT_ENABLED="1";
+process.env.STAFF_CHECKOUT_PILOT_STAFF_ID="4";
+process.env.STAFF_CHECKOUT_PILOT_ID="fixture-pilot-0001";
+process.env.STAFF_CHECKOUT_PILOT_TOTAL="117.7";
+assert.equal(staffCheckoutConfigured(a),false);
+assert.equal((await checkout(a,body)).status,503);
+process.env.STAFF_CHECKOUT_ALLOWED_PRODUCTS=JSON.stringify({p1:"Coffee"});
+assert.equal(staffCheckoutConfigured(a),true);
+assert.equal(staffCheckoutProductAllowed(products[0]),true);
+assert.equal(staffCheckoutProductAllowed(products[1]),false);
+assert.equal(staffCheckoutProductAllowed({id:"p1",name:"Renamed coffee"}),false);
+assert.equal(staffCheckoutProductAllowed({id:"p3",name:"Unapproved item"}),false);
+assert.equal((await checkout(a,{...body,items:[{id:"p2",price:21,qty:1}],total:23.1})).status,403);
+assert.equal(posts,0);
+assert.equal((await checkout(a,{...body,branch:"Sathorn"})).status,400);
+assert.equal((await checkout(a,{...body,items:[{...body.items[0],qty:2}]})).status,400);
+assert.equal((await checkout({...a,id:5},body)).status,503);
 assert.equal((await checkout({...a,canCheckout:false},body)).status,403);
 assert.equal((await checkout(a,{...body,branch:"Bars"})).status,400);
 assert.equal((await checkout(a,{...body,method:"transfer"})).status,400);
@@ -45,7 +61,9 @@ assert.equal((await checkout(a,{...body,cashGiven:10})).status,409);assert.equal
 let r=await checkout(a,body);assert.equal(r.body.state,"saved");assert.equal(r.body.receipt.change,82.3);assert.equal(posts,1);
 assert.doesNotMatch(JSON.stringify(r.body),/"cost"|employeeId|storeId/);
 r=await checkout(a,body);assert.equal(r.body.state,"saved");assert.equal(posts,1);
-const b={...body,requestId:"id-223456789012345"};mode="timeout";
+const b={...body,requestId:"id-223456789012345"};
+assert.equal((await checkout(a,b)).status,409);assert.equal(posts,1);
+process.env.STAFF_CHECKOUT_PILOT_ID="fixture-pilot-0002";mode="timeout";
 r=await checkout(a,b);assert.equal(r.status,202);assert.equal(r.body.state,"pending");assert.equal(posts,2);
 r=await checkout(a,b);assert.equal(r.status,202);assert.equal(posts,2);
 r=await checkout(a,{...body,requestId:"id-323456789012345"});assert.equal(r.body.requestId,b.requestId);assert.equal(posts,2);
