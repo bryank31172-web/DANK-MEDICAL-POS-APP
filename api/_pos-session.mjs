@@ -26,7 +26,7 @@ function account(pin, raw) {
     role: access === "staff" ? "staff" : role, access, branches,
     storehubEmployeeId: raw.storehubEmployeeId ? String(raw.storehubEmployeeId) : "",
     ...(access==="staff" && raw.viewBranchSales===true ? {viewBranchSales:true} : {}),
-    ...(access==="staff" && raw.viewAdjustedCost===true ? {viewAdjustedCost:true} : {}),
+    ...(access==="staff" && raw.viewAdjustedCost===true && typeof raw.staffCostMultiplier==="number" && Number.isFinite(raw.staffCostMultiplier) && raw.staffCostMultiplier>=1 && raw.staffCostMultiplier<=3 ? {viewAdjustedCost:true,staffCostMultiplier:raw.staffCostMultiplier} : {}),
   };
 }
 function accounts() {
