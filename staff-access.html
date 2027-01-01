@@ -4,8 +4,8 @@
 <meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
 <title>DANK · Staff Access</title>
 <style>
-:root{color-scheme:dark;--bg:#101713;--panel:#17231b;--line:#304136;--muted:#adc2b1;--accent:#75e09a;--fg:#f2f7f3}
-*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.5 system-ui,sans-serif;color:var(--fg)}button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:9px}button{cursor:pointer;padding:10px 14px;background:#26372b;font-weight:700}button.primary{background:var(--accent);color:#0b1e12;border:0}button:disabled{opacity:.5;cursor:wait}input,select,textarea{background:#101a14;padding:10px;width:100%;border-color:#53665a}textarea{min-height:104px;resize:vertical}label{display:block;margin-bottom:6px;color:var(--muted)}a{color:var(--accent)}.wrap{max-width:1050px;margin:auto;padding:20px}.login{max-width:390px;margin:8vh auto}.card{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:16px}h1,h2,h3,p{margin:0 0 12px}h1{font-size:24px;line-height:1.2}h2{font-size:18px}h3{font-size:16px}.muted{color:var(--muted)}header{display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:.06em;color:var(--accent)}header button{margin-left:auto}form{display:grid;gap:12px}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row>*{min-width:0}.grow{flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.metric{font-weight:800;font-size:30px;color:var(--accent)}.error{color:#ffb2ad;white-space:pre-wrap}.ok{color:var(--accent)}.scroll{max-width:100%;overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:400px}td,th{padding:10px 8px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}td:last-child,th:last-child{text-align:right}ul{padding-left:20px}li{margin:8px 0} [hidden]{display:none!important} :focus-visible{outline:3px solid var(--accent);outline-offset:2px} @media(max-width:640px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.card{padding:15px}h1{font-size:22px}}
+:root{color-scheme:dark;--bg:#090f0b;--panel:#0f1611;--line:#26362b;--muted:#94a29a;--accent:#4ade80;--fg:#f2f5f3;--gold:#c9a84c;--bright:#f0c060}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.5 system-ui,sans-serif;color:var(--fg)}button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:9px}button{cursor:pointer;padding:10px 14px;background:#26372b;font-weight:700}button.primary{background:var(--accent);color:#0b1e12;border:0}button:disabled{opacity:.5;cursor:wait}input,select,textarea{background:#101a14;padding:10px;width:100%;border-color:#53665a}textarea{min-height:104px;resize:vertical}label{display:block;margin-bottom:6px;color:var(--muted)}a{color:var(--accent)}.wrap{width:100%;margin:auto;padding:0}.content{max-width:1440px;margin:auto;padding:16px}.topbar{background:var(--panel);border-bottom:1px solid var(--line);padding:12px 16px;display:flex;align-items:center;gap:10px;flex-wrap:wrap}.topbar .brand{font-size:15px;color:var(--fg);letter-spacing:0}.topbar .brand span{color:var(--accent)}.topbar small{display:block;color:var(--muted);font-size:11px}.topbar select{width:auto;max-width:155px}.topbar button{margin-left:0}.topbar .account{margin-left:auto;display:flex;align-items:center;gap:8px;flex-wrap:wrap}.tabbar{display:flex;background:var(--panel);border-bottom:1px solid var(--line);gap:0;overflow-x:auto;scrollbar-width:none}.tabbar button,.moregrid button{border:none;background:transparent;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;border-radius:0;font-size:12px;min-height:52px;padding:6px 12px;color:var(--muted);white-space:nowrap;flex-shrink:0;border-bottom:2px solid transparent}.tabbar button strong,.moregrid button strong{font-size:16px}.tabbar button[aria-selected=true],.moregrid button[aria-selected=true]{color:var(--bright);border-bottom-color:var(--gold)}.moregrid{display:grid;grid-template-columns:repeat(auto-fit,minmax(96px,1fr));gap:5px;background:var(--panel);padding:10px;border-bottom:1px solid var(--line)}.metric-row{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.metric-row div{padding:14px;background:#151f18;border:1px solid var(--line);border-radius:10px;min-width:0}.metric-row .metric{font-size:23px;overflow-wrap:anywhere}.metric-row p{margin:0;font-size:12px}.branch-table{min-width:340px}.stock-limit{max-height:70vh;overflow:auto}.stock-limit thead{position:sticky;top:0;background:var(--panel);z-index:1}.page-head{display:flex;align-items:center;justify-content:space-between;gap:14px;flex-wrap:wrap}.page-head input{max-width:190px}.metric-value{display:block}.content h1{font-size:22px}.compact{margin:0}.master-badge{font-size:11px;color:var(--muted);font-weight:600}.staff-label{font-size:11px;color:var(--bright)}.tabbar .secondary{display:flex}.tabbar .desktop-only{display:flex}.login{max-width:390px;margin:8vh auto}.card{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:16px}h1,h2,h3,p{margin:0 0 12px}h1{font-size:24px;line-height:1.2}h2{font-size:18px}h3{font-size:16px}.muted{color:var(--muted)}header{display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:.06em;color:var(--accent)}header button{margin-left:auto}form{display:grid;gap:12px}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row>*{min-width:0}.grow{flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.metric{font-weight:800;font-size:30px;color:var(--accent)}.error{color:#ffb2ad;white-space:pre-wrap}.ok{color:var(--accent)}.scroll{max-width:100%;overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:400px}td,th{padding:10px 8px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}td:last-child,th:last-child{text-align:right}ul{padding-left:20px}li{margin:8px 0} [hidden]{display:none!important} :focus-visible{outline:3px solid var(--accent);outline-offset:2px} @media(max-width:640px){.content{padding:12px}.login{margin:8vh 14px}.topbar{padding:10px;gap:8px}.topbar .account{margin-left:0}.topbar select{max-width:140px}.tabbar button{flex:1;min-width:0;padding:6px 2px;font-size:11px}.tabbar .secondary,.tabbar .desktop-only{display:none}.grid{grid-template-columns:1fr}.card{padding:14px}h1{font-size:22px}.metric-row{grid-template-columns:1fr 1fr}.metric-row div:first-child{grid-column:1/-1}.moregrid{grid-template-columns:repeat(3,minmax(0,1fr))}}
 </style>
 </head>
 <body>
@@ -17,22 +17,60 @@
     <p class="error" id="loginMsg" role="alert"></p>
   </section>
   <section id="workspace" hidden>
-    <header><div class="grow"><div class="brand">DANK · STAFF</div><h1 id="name"></h1><span class="muted">Staff Access Only</span></div><button id="logout">ออกจากระบบ / Sign out</button></header>
-    <div class="card">
-      <div class="row"><div class="grow"><label for="branch">สาขา / Branch</label><select id="branch"></select></div><button id="refresh">อัปเดตข้อมูล / Refresh</button></div>
+    <div class="topbar">
+      <div class="brand">CLINIC<span>WORKS</span><small>DANK · POS</small></div>
+      <div><label for="branch" class="compact">สาขา / Branch</label><select id="branch"></select></div>
+      <button id="refresh" type="button">↻ Refresh</button>
+      <div class="account"><div><strong id="name"></strong><small class="staff-label">Staff Access Only</small></div><button id="logout" type="button">ออกจากระบบ</button></div>
+    </div>
+    <nav class="tabbar" aria-label="POS navigation" id="tabs">
+      <button data-view="shift" aria-selected="true" type="button"><strong>🕐</strong>Shift</button>
+      <button data-view="pos" aria-selected="false" type="button"><strong>🛒</strong>POS</button>
+      <button data-view="dashboard" class="secondary" aria-selected="false" type="button"><strong>📊</strong>Dashboard</button>
+      <button data-view="inventory" aria-selected="false" type="button"><strong>📦</strong>Stock</button>
+      <button data-view="crm" aria-selected="false" type="button"><strong>👥</strong>CRM</button>
+      <button data-view="orders" class="secondary" aria-selected="false" type="button"><strong>🌐</strong>Orders</button>
+      <button data-view="staff" class="secondary" aria-selected="false" type="button"><strong>👤</strong>Staff</button>
+      <button data-view="reports" class="secondary" aria-selected="false" type="button"><strong>📑</strong>Reports</button>
+      <button data-view="work" class="secondary" aria-selected="false" type="button"><strong>📋</strong>Work</button>
+      <button data-view="workshifts" class="secondary" aria-selected="false" type="button"><strong>🗓</strong>Shifts</button>
+      <button id="moreBtn" type="button" aria-expanded="false" aria-controls="moreMenu"><strong>⋯</strong>More</button>
+    </nav>
+    <div id="moreMenu" class="moregrid" hidden>
+      <button data-view="dashboard" aria-selected="false" type="button"><strong>📊</strong>Dashboard</button>
+      <button data-view="reports" aria-selected="false" type="button"><strong>📑</strong>Reports</button>
+      <button data-view="staff" aria-selected="false" type="button"><strong>👤</strong>Staff</button>
+      <button data-view="orders" aria-selected="false" type="button"><strong>🌐</strong>Orders</button>
+      <button data-view="work" aria-selected="false" type="button"><strong>📋</strong>Work</button>
+      <button data-view="workshifts" aria-selected="false" type="button"><strong>🗓</strong>Shifts</button>
+      <button data-view="suggest" aria-selected="false" type="button"><strong>💡</strong>Suggest</button>
+      <button data-view="kitchen" aria-selected="false" type="button"><strong>🍳</strong>Kitchen</button>
+      <button data-view="scale" aria-selected="false" type="button"><strong>⚖</strong>Scale &amp; Print</button>
+      <button data-view="bar" aria-selected="false" type="button"><strong>🍸</strong>Bar</button>
+      <button data-view="marketing" aria-selected="false" type="button"><strong>📣</strong>Marketing</button>
+      <button data-view="assistant" aria-selected="false" type="button"><strong>🤖</strong>Staff AI</button>
+    </div>
+    <div class="content">
       <p id="status" class="muted" role="status" aria-live="polite"></p>
+      <div id="shiftPage" data-page>
+        <h1>กะปัจจุบัน / Shift</h1>
+        <div class="grid">
+          <section class="card"><h2>ยอดขายของฉัน / My sales</h2><div id="sales" class="muted">กำลังโหลด...</div></section>
+          <section class="card"><h2>กะของฉัน / My shift</h2><div id="clockState" class="muted">กำลังโหลด...</div><form id="clockForm" hidden><div id="noteBox" hidden><label for="note">รายงานปิดกะ / Shift summary</label><textarea id="note" maxlength="1000" placeholder="สรุปงานที่ทำ ปัญหา และสิ่งที่ต้องส่งต่อ"></textarea></div><button id="clock" class="primary" type="submit"></button></form><p id="shiftMsg" role="status"></p></section>
+        </div>
+        <section class="card"><h2>ประวัติกะของฉัน / My shift history</h2><div id="history" class="muted"></div></section>
+      </div>
+      <div id="dashboardPage" data-page hidden>
+        <div class="page-head"><h1 id="dashboardTitle">Dashboard / ยอดขาย</h1><div><label for="salesDate">วันที่ / Date</label><input type="date" id="salesDate"></div></div>
+        <section class="card" id="branchSalesCard" hidden><div class="page-head"><h2>ยอดขายรวมสาขา / Branch sales</h2><div><label for="salesScope">สาขา / Branch</label><select id="salesScope"></select></div></div><p id="branchSalesMsg" class="muted" role="status"></p><div id="branchMetrics" class="metric-row" hidden><div><p>ยอดขายสุทธิ / Net sales</p><strong class="metric" id="branchTotal">—</strong></div><div><p>จำนวนบิล / Bills</p><strong class="metric" id="branchBills">—</strong></div><div><p>คืนเงิน / Refunds</p><strong class="metric" id="branchRefunds">—</strong></div></div><div class="scroll"><table class="branch-table" id="branchTable" hidden><thead><tr><th>สาขา / Branch</th><th>ยอดขาย / Sales</th><th>บิล / Bills</th><th>คืนเงิน / Refunds</th></tr></thead><tbody id="branchRows"></tbody></table></div></section>
+        <section class="card" id="noBranchSales" hidden><p class="muted">ดูยอดขายของตัวเองในหน้า Shift / View your own sales in Shift.</p><button data-view="shift" type="button">Shift</button></section>
+      </div>
+      <div id="stockPage" data-page hidden><h1 id="stockTitle">สต็อก / Inventory</h1><section class="card"><p id="posNotice" class="muted" hidden>แคตตาล็อก POS สำหรับตรวจสอบราคาและสินค้า การชำระเงินยังไม่เชื่อมกับ Staff Access / POS catalog preview; checkout is not connected to Staff Access.</p><div class="row"><div class="grow"><label for="search">ค้นหาสินค้า / Search</label><input id="search" type="search" placeholder="ชื่อสินค้า / SKU"></div></div><p id="stockMsg" class="muted" role="status"></p><div class="scroll stock-limit"><table id="stockTable" hidden><thead><tr><th>สินค้า / Product</th><th>ราคาขาย / Price</th><th id="costHead" hidden>ราคาต้นทุน / Cost</th><th>จำนวน / Qty</th></tr></thead><tbody id="stockRows"></tbody></table></div></section></div>
+      <div id="staffPage" data-page hidden><h1>Staff / พนักงาน</h1><section class="card"><h2 id="staffName"></h2><p class="muted">Staff Access Only</p><p id="staffBranches"></p><button data-view="shift" type="button">กะของฉัน / My shift</button></section></div>
+      <div id="assistantPage" data-page hidden><h1>Staff AI</h1><section class="card" id="staffAI"><h2>ถาม AI / Staff AI</h2><p class="muted">ถามวิธีใช้งานและ SOP พนักงานเท่านั้น / Ask about staff procedures.</p>
+        <form id="aiForm"><div><label for="aiQuestion">คำถาม / Question</label><textarea id="aiQuestion" maxlength="500" required placeholder="เช่น ปิดกะอย่างไร? / How do I clock out?"></textarea></div><p class="muted">ห้ามใส่ PIN ข้อมูลลูกค้า หรือข้อมูลส่วนบุคคล / Never enter PINs, customer or personal information.</p><button id="aiSend" class="primary" type="submit">ถาม AI / Ask AI</button></form><p id="aiAnswer" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px"></p></section></div>
+      <div id="unconnectedPage" data-page hidden><h1 id="unconnectedTitle"></h1><section class="card"><p class="muted">หน้านี้ยังไม่ได้เชื่อมข้อมูลที่อนุญาตสำหรับ Staff / This module is not connected to Staff Access yet.</p><button data-view="assistant" type="button">ถาม Staff AI / Ask Staff AI</button></section></div>
     </div>
-    <div class="grid">
-      <section class="card"><h2>ยอดขายของฉัน / My sales</h2><div id="sales" class="muted">กำลังโหลด...</div></section>
-      <section class="card"><h2>กะของฉัน / My shift</h2><div id="clockState" class="muted">กำลังโหลด...</div><form id="clockForm" hidden><div id="noteBox" hidden><label for="note">รายงานปิดกะ / Shift summary</label><textarea id="note" maxlength="1000" placeholder="สรุปงานที่ทำ ปัญหา และสิ่งที่ต้องส่งต่อ"></textarea></div><button id="clock" class="primary" type="submit"></button></form><p id="shiftMsg" role="status"></p></section>
-    </div>
-    <section class="card" id="staffAI"><h2>ถาม AI / Staff AI</h2><p class="muted">ถามวิธีใช้งานและ SOP พนักงานเท่านั้น ไม่สามารถดูข้อมูลฝ่ายบริหารหรือแก้ไขข้อมูลได้ / Ask about staff procedures only. No management access or data changes.</p>
-      <form id="aiForm"><div><label for="aiQuestion">คำถาม / Question</label><textarea id="aiQuestion" maxlength="500" required placeholder="เช่น ปิดกะอย่างไร? / How do I clock out?"></textarea></div>
-      <p class="muted">ห้ามใส่ PIN ข้อมูลลูกค้า หรือข้อมูลส่วนบุคคล / Never enter PINs, customer or personal information.</p><button id="aiSend" class="primary" type="submit">ถาม AI / Ask AI</button></form>
-      <p id="aiAnswer" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px"></p></section>
-    <section class="card"><h2>สต็อกสาขา / Branch stock</h2><div class="row"><div class="grow"><label for="search">ค้นหาสินค้า / Search</label><input id="search" type="search" placeholder="ชื่อสินค้า / SKU"></div></div><p id="stockMsg" class="muted" role="status"></p><div class="scroll"><table id="stockTable" hidden><thead><tr><th>สินค้า / Product</th><th>ราคา / Price</th><th>จำนวน / Qty</th></tr></thead><tbody id="stockRows"></tbody></table></div></section>
-    <section class="card"><h2>ประวัติกะของฉัน / My shift history</h2><div id="history" class="muted"></div></section>
-    <section class="card"><h2>ตารางกะ / Schedule</h2><p class="muted">ตารางกะที่อนุมัติใน POS เดิมยังไม่ได้เชื่อมกับ Staff Access นี้ / The approved schedule is not connected yet.</p></section>
   </section>
 </main>
 <script type="module">
@@ -40,7 +78,27 @@ const $=id=>document.getElementById(id);
 const clear=e=>e.replaceChildren();
 const elem=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
 const fmt=new Intl.NumberFormat("th-TH",{maximumFractionDigits:2});
-let profile=null,items=[],shift=null,requests=0,shiftRequest=0,aiRequest=0;
+let profile=null,items=[],shift=null,requests=0,shiftRequest=0,aiRequest=0,branchRequest=0,activeView="shift";
+const day=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
+const labels={crm:"CRM",orders:"Orders",work:"Work",workshifts:"Shifts / Schedule",suggest:"Suggest",kitchen:"Kitchen",scale:"Scale & Print",bar:"Bar",marketing:"Marketing"};
+function go(view){
+  activeView=view;document.querySelectorAll("[data-page]").forEach(e=>e.hidden=true);
+  document.querySelectorAll("[data-view]").forEach(e=>{if(e.hasAttribute("aria-selected"))e.setAttribute("aria-selected",String(e.dataset.view===view));});
+  $("moreMenu").hidden=true;$("moreBtn").setAttribute("aria-expanded","false");
+  if(view==="shift")$("shiftPage").hidden=false;
+  else if(view==="pos"||view==="inventory"){
+    $("stockPage").hidden=false;$("stockTitle").textContent=view==="pos"?"POS / รายการสินค้า":"สต็อก / Inventory";$("posNotice").hidden=view!=="pos";renderStock();
+  }else if(view==="dashboard"||view==="reports"){
+    $("dashboardPage").hidden=false;$("dashboardTitle").textContent=view==="reports"?"Reports / รายงานยอดขาย":"Dashboard / ยอดขาย";
+    if(profile?.viewBranchSales)loadBranchSales();
+  }else if(view==="staff")$("staffPage").hidden=false;
+  else if(view==="assistant")$("assistantPage").hidden=false;
+  else {$("unconnectedPage").hidden=false;$("unconnectedTitle").textContent=labels[view]||view;}
+}
+document.querySelectorAll("[data-view]").forEach(e=>e.addEventListener("click",()=>go(e.dataset.view)));
+$("moreBtn").addEventListener("click",()=>{$("moreMenu").hidden=!$("moreMenu").hidden;$("moreBtn").setAttribute("aria-expanded",String(!$("moreMenu").hidden));});
+$("salesDate").addEventListener("change",loadBranchSales);$("salesScope").addEventListener("change",loadBranchSales);
+
 const clockTime=t=>{try{return new Intl.DateTimeFormat("th-TH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Bangkok"}).format(new Date(t));}catch{return "—";}};
 async function req(path,opts={}){
   const res=await fetch(path,{credentials:"same-origin",cache:"no-store",...opts});
@@ -50,20 +108,24 @@ async function req(path,opts={}){
 }
 const post=(path,body)=>req(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
 const url=(action,branch)=>"/api/staff-workspace?action="+encodeURIComponent(action)+(branch?"&branch="+encodeURIComponent(branch):"");
-function showLogin(message=""){profile=null;requests++;shiftRequest++;aiRequest++;$("aiQuestion").value="";$("aiAnswer").textContent="";$("aiSend").disabled=false;items=[];shift=null;$("workspace").hidden=true;$("login").hidden=false;$("pin").value="";$("loginMsg").textContent=message;$("loginBtn").disabled=false;}
+function showLogin(message=""){profile=null;requests++;shiftRequest++;aiRequest++;branchRequest++;$("aiQuestion").value="";$("aiAnswer").textContent="";$("aiSend").disabled=false;items=[];shift=null;clear($("stockRows"));clear($("branchRows"));clear($("sales"));clear($("history"));$("branchTotal").textContent="—";$("branchBills").textContent="—";$("branchRefunds").textContent="—";$("name").textContent="";$("staffName").textContent="";$("staffBranches").textContent="";$("clockState").textContent="";$("note").value="";$("search").value="";$("workspace").hidden=true;$("login").hidden=false;$("pin").value="";$("loginMsg").textContent=message;$("loginBtn").disabled=false;}
 function expired(error){if(error.status===401||error.status===403){showLogin("กรุณาเข้าสู่ระบบด้วย Staff PIN / Staff sign-in required");return true;}return false;}
 function showProfile(data){
   profile=data;
   if(!profile||profile.accessMode!=="staff"||!Array.isArray(profile.branches)||!profile.branches.length){showLogin("บัญชีนี้ไม่ใช่ Staff Access");return;}
-  $("name").textContent=profile.name;
+  $("name").textContent=profile.name;$("staffName").textContent=profile.name;$("staffBranches").textContent=profile.branches.join(" · ");
+  $("costHead").hidden=!profile.viewAdjustedCost;
+  $("branchSalesCard").hidden=!profile.viewBranchSales;$("noBranchSales").hidden=!!profile.viewBranchSales;
+  $("salesDate").value=day();$("salesDate").max=day();clear($("salesScope"));for(const b of ["all",...profile.branches]){const o=elem("option",b==="all"?"ทุกสาขาที่ได้รับอนุญาต / All assigned":b);o.value=b;$("salesScope").append(o);}
+
   clear($("branch"));for(const b of profile.branches){const o=elem("option",b);o.value=b;$("branch").append(o);}
   $("login").hidden=true;$("workspace").hidden=false;
-  refresh();
+  go("shift");refresh();
 }
 function renderStock(){
   const q=$("search").value.toLowerCase().trim();const found=items.filter(x=>String(x.name).toLowerCase().includes(q)||String(x.sku).toLowerCase().includes(q));
   clear($("stockRows"));$("stockTable").hidden=found.length===0;
-  for(const r of found){const tr=elem("tr");tr.append(elem("td",r.name),elem("td","฿"+fmt.format(r.price)),elem("td",fmt.format(r.quantity)));$("stockRows").append(tr);}
+  for(const r of found){const tr=elem("tr");tr.append(elem("td",r.name),elem("td","฿"+fmt.format(r.price)));if(profile?.viewAdjustedCost)tr.append(elem("td",r.staffCost===null||r.staffCost===undefined?"—":"฿"+fmt.format(r.staffCost)));tr.append(elem("td",fmt.format(r.quantity)));$("stockRows").append(tr);}
   $("stockMsg").textContent=found.length?found.length+" รายการ / items":"ไม่พบสินค้า / No items";
 }
 async function loadStock(branch,seq){
@@ -75,6 +137,20 @@ async function loadSales(branch,seq){
   $("sales").textContent="กำลังโหลด...";
   try{const d=await req(url("sales",branch));if(seq!==requests)return;clear($("sales"));if(!d.available){$("sales").textContent="ยังไม่สามารถจับคู่ข้อมูลพนักงานหรือสาขากับ StoreHub / Staff or branch mapping required";return;}$("sales").append(elem("div","฿"+fmt.format(d.total),"metric"),elem("p",d.bills+" บิล / bills · "+d.date),elem("p","คืนเงิน / Refunds ฿"+fmt.format(d.refunds),"muted"));}
   catch(e){if(seq!==requests||expired(e))return;$("sales").textContent="โหลดข้อมูลขายไม่สำเร็จ / Sales unavailable";}
+}
+async function loadBranchSales(){
+  if(!profile?.viewBranchSales)return;
+  const seq=++branchRequest, date=$("salesDate").value, scope=$("salesScope").value;
+  $("branchSalesMsg").textContent="กำลังโหลด... / Loading";$("branchMetrics").hidden=true;$("branchTable").hidden=true;
+  if(!date){$("branchSalesMsg").textContent="เลือกวันที่ / Select date";return;}
+  try{
+    const d=await req(url("branch-sales",scope)+"&date="+encodeURIComponent(date));
+    if(seq!==branchRequest)return;
+    if(!d.available){$("branchSalesMsg").textContent="ข้อมูลสาขาไม่พร้อม / Branch unavailable";return;}
+    $("branchTotal").textContent="฿"+fmt.format(d.total);$("branchBills").textContent=fmt.format(d.bills);$("branchRefunds").textContent="฿"+fmt.format(d.refunds);
+    clear($("branchRows"));for(const r of d.summaries||[]){const tr=elem("tr");tr.append(elem("td",r.branch),elem("td","฿"+fmt.format(r.total)),elem("td",fmt.format(r.bills)),elem("td","฿"+fmt.format(r.refunds)));$("branchRows").append(tr);}
+    $("branchSalesMsg").textContent=d.date+" · StoreHub";$("branchMetrics").hidden=false;$("branchTable").hidden=false;
+  }catch(e){if(seq===branchRequest&&!expired(e))$("branchSalesMsg").textContent="โหลดข้อมูลไม่สำเร็จ / Sales unavailable";}
 }
 function renderShift(d){
   shift=d.open||null;$("clockForm").hidden=false;$("clock").disabled=false;$("noteBox").hidden=!shift;$("note").required=!!shift;
@@ -91,7 +167,7 @@ async function loadShift(){
 }
 async function refresh(){
   if(!profile)return;const seq=++requests,branch=$("branch").value;$("refresh").disabled=true;$("status").textContent="กำลังอัปเดต...";
-  await Promise.all([loadStock(branch,seq),loadSales(branch,seq),loadShift()]);
+  await Promise.all([loadStock(branch,seq),loadSales(branch,seq),loadShift(),...(activeView==="dashboard"||activeView==="reports"?[loadBranchSales()]:[])]);
   if(seq===requests){$("refresh").disabled=false;$("status").textContent="อัปเดตข้อมูลแล้ว / Refresh complete";}
 }
 $("loginForm").addEventListener("submit",async e=>{
