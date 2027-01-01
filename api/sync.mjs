@@ -6,6 +6,9 @@
 // GET  /api/sync?branch=Pattanakarn          -> { ok, rows:[{key,value,updated_at}] }
 // POST /api/sync {branch, device, sets:[{key,value,updatedAt}]} -> { ok, applied, skipped }
 
+import { requireManagementSession } from "./_pos-session.mjs";
+import { safeEq } from "./_auth.js";
+
 const SB_URL = process.env.SUPABASE_URL || "";
 const SB_KEY = process.env.SUPABASE_SERVICE_KEY || "";
 
@@ -24,8 +27,9 @@ function sb(path, opts) {
 export default async function handler(req, res) {
   res.setHeader("Cache-Control", "no-store");
   const want = process.env.SYNC_KEY;
-  if (!want) { res.status(500).json({ error: "SYNC_KEY not configured in Vercel env" }); return; }
-  if ((req.headers["x-sync-key"] || "") !== want) { res.status(401).json({ error: "bad sync key" }); return; }
+  // The legacy browser sync key appeared in the public bundle. Only an
+  // actual management session or a distinct private integration key can read.
+  if (!(want && want !== "dank-pos-sync-v1" && safeEq(req.headers["x-sync-key"],want)) && !requireManagementSession(req,res)) return;
   if (!SB_URL || !SB_KEY) { res.status(500).json({ error: "SUPABASE_URL / SUPABASE_SERVICE_KEY not configured" }); return; }
 
   try {

@@ -28,7 +28,7 @@ r=mkRes(); await h(req({pin:'482913'},{origin:'https://evil.example'}),r);
 ok('cross-origin refused', r.code===403, r.code);
 
 r=mkRes(); await h({method:'GET',url:'/api/staff-auth',headers:{host:'pos.test',origin:'https://pos.test'},query:{}},r);
-ok('GET refused (no PINs in a URL)', r.code===405);
+ok('GET never accepts an unauthenticated request or PIN in URL', r.code===401);
 
 process.env.STAFF_PINS='{not json';
 r=mkRes(); await h(req({pin:'570461'}),r);

@@ -1,0 +1,123 @@
+<!doctype html>
+<html lang="th">
+<head>
+<meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>DANK · Staff Access</title>
+<style>
+:root{color-scheme:dark;--bg:#101713;--panel:#17231b;--line:#304136;--muted:#adc2b1;--accent:#75e09a;--fg:#f2f7f3}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);font:15px/1.5 system-ui,sans-serif;color:var(--fg)}button,input,select,textarea{font:inherit;color:inherit}button,input,select,textarea{min-height:44px;border:1px solid var(--line);border-radius:9px}button{cursor:pointer;padding:10px 14px;background:#26372b;font-weight:700}button.primary{background:var(--accent);color:#0b1e12;border:0}button:disabled{opacity:.5;cursor:wait}input,select,textarea{background:#101a14;padding:10px;width:100%;border-color:#53665a}textarea{min-height:104px;resize:vertical}label{display:block;margin-bottom:6px;color:var(--muted)}a{color:var(--accent)}.wrap{max-width:1050px;margin:auto;padding:20px}.login{max-width:390px;margin:8vh auto}.card{padding:18px;background:var(--panel);border:1px solid var(--line);border-radius:14px;margin-bottom:16px}h1,h2,h3,p{margin:0 0 12px}h1{font-size:24px;line-height:1.2}h2{font-size:18px}h3{font-size:16px}.muted{color:var(--muted)}header{display:flex;align-items:center;gap:12px;margin-bottom:22px;flex-wrap:wrap}.brand{font-weight:900;letter-spacing:.06em;color:var(--accent)}header button{margin-left:auto}form{display:grid;gap:12px}.row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.row>*{min-width:0}.grow{flex:1}.grid{display:grid;grid-template-columns:1fr 1fr;gap:14px}.metric{font-weight:800;font-size:30px;color:var(--accent)}.error{color:#ffb2ad;white-space:pre-wrap}.ok{color:var(--accent)}.scroll{max-width:100%;overflow-x:auto}table{width:100%;border-collapse:collapse;min-width:400px}td,th{padding:10px 8px;text-align:left;border-bottom:1px solid var(--line)}th{font-size:13px;color:var(--muted)}td:last-child,th:last-child{text-align:right}ul{padding-left:20px}li{margin:8px 0} [hidden]{display:none!important} :focus-visible{outline:3px solid var(--accent);outline-offset:2px} @media(max-width:640px){.wrap{padding:14px}.grid{grid-template-columns:1fr}.card{padding:15px}h1{font-size:22px}}
+</style>
+</head>
+<body>
+<main class="wrap">
+  <section id="login" class="card login">
+    <div class="brand">DANK · CLINICWORKS</div>
+    <h1>Staff Access</h1><p class="muted">เข้าสู่ระบบพนักงาน / Staff PIN login</p>
+    <form id="loginForm"><div><label for="pin">PIN 6 หลัก</label><input id="pin" type="password" maxlength="6" inputmode="numeric" autocomplete="off" required pattern="[0-9]{6}" aria-describedby="loginMsg"></div><button class="primary" id="loginBtn">เข้าสู่ระบบ / Sign in</button></form>
+    <p class="error" id="loginMsg" role="alert"></p>
+  </section>
+  <section id="workspace" hidden>
+    <header><div class="grow"><div class="brand">DANK · STAFF</div><h1 id="name"></h1><span class="muted">Staff Access Only</span></div><button id="logout">ออกจากระบบ / Sign out</button></header>
+    <div class="card">
+      <div class="row"><div class="grow"><label for="branch">สาขา / Branch</label><select id="branch"></select></div><button id="refresh">อัปเดตข้อมูล / Refresh</button></div>
+      <p id="status" class="muted" role="status" aria-live="polite"></p>
+    </div>
+    <div class="grid">
+      <section class="card"><h2>ยอดขายของฉัน / My sales</h2><div id="sales" class="muted">กำลังโหลด...</div></section>
+      <section class="card"><h2>กะของฉัน / My shift</h2><div id="clockState" class="muted">กำลังโหลด...</div><form id="clockForm" hidden><div id="noteBox" hidden><label for="note">รายงานปิดกะ / Shift summary</label><textarea id="note" maxlength="1000" placeholder="สรุปงานที่ทำ ปัญหา และสิ่งที่ต้องส่งต่อ"></textarea></div><button id="clock" class="primary" type="submit"></button></form><p id="shiftMsg" role="status"></p></section>
+    </div>
+    <section class="card" id="staffAI"><h2>ถาม AI / Staff AI</h2><p class="muted">ถามวิธีใช้งานและ SOP พนักงานเท่านั้น ไม่สามารถดูข้อมูลฝ่ายบริหารหรือแก้ไขข้อมูลได้ / Ask about staff procedures only. No management access or data changes.</p>
+      <form id="aiForm"><div><label for="aiQuestion">คำถาม / Question</label><textarea id="aiQuestion" maxlength="500" required placeholder="เช่น ปิดกะอย่างไร? / How do I clock out?"></textarea></div>
+      <p class="muted">ห้ามใส่ PIN ข้อมูลลูกค้า หรือข้อมูลส่วนบุคคล / Never enter PINs, customer or personal information.</p><button id="aiSend" class="primary" type="submit">ถาม AI / Ask AI</button></form>
+      <p id="aiAnswer" role="status" aria-live="polite" style="white-space:pre-wrap;overflow-wrap:anywhere;margin-top:14px"></p></section>
+    <section class="card"><h2>สต็อกสาขา / Branch stock</h2><div class="row"><div class="grow"><label for="search">ค้นหาสินค้า / Search</label><input id="search" type="search" placeholder="ชื่อสินค้า / SKU"></div></div><p id="stockMsg" class="muted" role="status"></p><div class="scroll"><table id="stockTable" hidden><thead><tr><th>สินค้า / Product</th><th>ราคา / Price</th><th>จำนวน / Qty</th></tr></thead><tbody id="stockRows"></tbody></table></div></section>
+    <section class="card"><h2>ประวัติกะของฉัน / My shift history</h2><div id="history" class="muted"></div></section>
+    <section class="card"><h2>ตารางกะ / Schedule</h2><p class="muted">ตารางกะที่อนุมัติใน POS เดิมยังไม่ได้เชื่อมกับ Staff Access นี้ / The approved schedule is not connected yet.</p></section>
+  </section>
+</main>
+<script type="module">
+const $=id=>document.getElementById(id);
+const clear=e=>e.replaceChildren();
+const elem=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
+const fmt=new Intl.NumberFormat("th-TH",{maximumFractionDigits:2});
+let profile=null,items=[],shift=null,requests=0,shiftRequest=0,aiRequest=0;
+const clockTime=t=>{try{return new Intl.DateTimeFormat("th-TH",{dateStyle:"medium",timeStyle:"short",timeZone:"Asia/Bangkok"}).format(new Date(t));}catch{return "—";}};
+async function req(path,opts={}){
+  const res=await fetch(path,{credentials:"same-origin",cache:"no-store",...opts});
+  const data=await res.json().catch(()=>({}));
+  if(!res.ok||data.ok!==true){const error=new Error(data.error||"Service unavailable");error.status=res.status;throw error;}
+  return data;
+}
+const post=(path,body)=>req(path,{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify(body)});
+const url=(action,branch)=>"/api/staff-workspace?action="+encodeURIComponent(action)+(branch?"&branch="+encodeURIComponent(branch):"");
+function showLogin(message=""){profile=null;requests++;shiftRequest++;aiRequest++;$("aiQuestion").value="";$("aiAnswer").textContent="";$("aiSend").disabled=false;items=[];shift=null;$("workspace").hidden=true;$("login").hidden=false;$("pin").value="";$("loginMsg").textContent=message;$("loginBtn").disabled=false;}
+function expired(error){if(error.status===401||error.status===403){showLogin("กรุณาเข้าสู่ระบบด้วย Staff PIN / Staff sign-in required");return true;}return false;}
+function showProfile(data){
+  profile=data;
+  if(!profile||profile.accessMode!=="staff"||!Array.isArray(profile.branches)||!profile.branches.length){showLogin("บัญชีนี้ไม่ใช่ Staff Access");return;}
+  $("name").textContent=profile.name;
+  clear($("branch"));for(const b of profile.branches){const o=elem("option",b);o.value=b;$("branch").append(o);}
+  $("login").hidden=true;$("workspace").hidden=false;
+  refresh();
+}
+function renderStock(){
+  const q=$("search").value.toLowerCase().trim();const found=items.filter(x=>String(x.name).toLowerCase().includes(q)||String(x.sku).toLowerCase().includes(q));
+  clear($("stockRows"));$("stockTable").hidden=found.length===0;
+  for(const r of found){const tr=elem("tr");tr.append(elem("td",r.name),elem("td","฿"+fmt.format(r.price)),elem("td",fmt.format(r.quantity)));$("stockRows").append(tr);}
+  $("stockMsg").textContent=found.length?found.length+" รายการ / items":"ไม่พบสินค้า / No items";
+}
+async function loadStock(branch,seq){
+  $("stockTable").hidden=true;$("stockMsg").textContent="กำลังโหลด...";
+  try{const d=await req(url("stock",branch));if(seq!==requests)return;if(!d.available){items=[];renderStock();$("stockMsg").textContent="สาขานี้ยังไม่เชื่อม StoreHub / Branch unavailable";return;}items=d.items||[];renderStock();}
+  catch(e){if(seq!==requests||expired(e))return;items=[];$("stockMsg").textContent="โหลดสต็อกไม่สำเร็จ / Stock unavailable";}
+}
+async function loadSales(branch,seq){
+  $("sales").textContent="กำลังโหลด...";
+  try{const d=await req(url("sales",branch));if(seq!==requests)return;clear($("sales"));if(!d.available){$("sales").textContent="ยังไม่สามารถจับคู่ข้อมูลพนักงานหรือสาขากับ StoreHub / Staff or branch mapping required";return;}$("sales").append(elem("div","฿"+fmt.format(d.total),"metric"),elem("p",d.bills+" บิล / bills · "+d.date),elem("p","คืนเงิน / Refunds ฿"+fmt.format(d.refunds),"muted"));}
+  catch(e){if(seq!==requests||expired(e))return;$("sales").textContent="โหลดข้อมูลขายไม่สำเร็จ / Sales unavailable";}
+}
+function renderShift(d){
+  shift=d.open||null;$("clockForm").hidden=false;$("clock").disabled=false;$("noteBox").hidden=!shift;$("note").required=!!shift;
+  $("clock").textContent=shift?"ปิดกะ + ส่งรายงาน / Clock out":"เข้ากะ / Clock in";
+  $("clockState").textContent=shift?shift.branch+" · "+clockTime(shift.inAt):"ยังไม่เข้ากะ / Not clocked in";
+  clear($("history"));const hist=d.history||[];
+  if(!hist.length){$("history").textContent="ยังไม่มีรายการ / No recorded shifts";return;}
+  const list=elem("ul");for(const s of hist){const li=elem("li");li.append(elem("strong",s.branch+" · "+clockTime(s.inAt)+" → "+clockTime(s.outAt)),elem("div",s.note||"","muted"));list.append(li);}$("history").append(list);
+}
+async function loadShift(){
+  const seq=++shiftRequest;$("clockForm").hidden=true;$("clockState").textContent="กำลังโหลด...";
+  try{const d=await req(url("shifts"));if(seq!==shiftRequest)return;renderShift(d);}
+  catch(e){if(seq!==shiftRequest||expired(e))return;$("clockState").textContent="ไม่สามารถเชื่อมระบบบันทึกกะได้ / Shift tracking unavailable";$("history").textContent="โหลดประวัติไม่สำเร็จ / History unavailable";}
+}
+async function refresh(){
+  if(!profile)return;const seq=++requests,branch=$("branch").value;$("refresh").disabled=true;$("status").textContent="กำลังอัปเดต...";
+  await Promise.all([loadStock(branch,seq),loadSales(branch,seq),loadShift()]);
+  if(seq===requests){$("refresh").disabled=false;$("status").textContent="อัปเดตข้อมูลแล้ว / Refresh complete";}
+}
+$("loginForm").addEventListener("submit",async e=>{
+  e.preventDefault();$("loginBtn").disabled=true;$("loginMsg").textContent="";
+  const pin=$("pin").value;$("pin").value="";
+  try{const d=await post("/api/staff-auth",{pin});if(d.accessMode!=="staff"){await post("/api/staff-auth",{action:"logout"});showLogin("กรุณาใช้ Staff PIN ที่แยกจาก Manager / Use a Staff PIN");return;}showProfile(d);}
+  catch(e){showLogin(e.status===429?"ลองใหม่ภายหลัง / Too many attempts":"PIN ไม่ถูกต้อง หรือระบบไม่พร้อม / Sign-in failed");}
+  finally{$("loginBtn").disabled=false;}
+});
+$("logout").addEventListener("click",async()=>{try{await post("/api/staff-auth",{action:"logout"});showLogin();}catch(e){$("status").textContent="ออกจากระบบไม่สำเร็จ กรุณาลองใหม่ / Sign-out failed";}});
+$("branch").addEventListener("change",refresh);$("refresh").addEventListener("click",refresh);$("search").addEventListener("input",renderStock);
+$("clockForm").addEventListener("submit",async e=>{
+  e.preventDefault();$("clock").disabled=true;$("shiftMsg").textContent="";
+  const b=shift?shift.branch:$("branch").value;
+  try{const d=await post(url("shift"),{action:shift?"out":"in",branch:b,note:$("note").value});renderShift(d);$("note").value="";$("shiftMsg").textContent="บันทึกแล้ว / Saved";}
+  catch(error){if(!expired(error)){$("shiftMsg").textContent="บันทึกไม่สำเร็จ / "+error.message;$("clock").disabled=false;}}
+});
+$("aiForm").addEventListener("submit",async e=>{
+  e.preventDefault();if(!profile)return;
+  const q=$("aiQuestion").value.trim();if(!q)return;
+  const seq=++aiRequest;$("aiSend").disabled=true;$("aiAnswer").textContent="กำลังตอบ... / Thinking...";
+  try{const d=await post(url("ask"),{question:q});if(seq!==aiRequest)return;$("aiAnswer").textContent=(d.source==="AI"?"AI · ":"SOP · ")+d.answer;}
+  catch(error){if(seq===aiRequest&&!expired(error))$("aiAnswer").textContent=error.message;}
+  finally{if(seq===aiRequest)$("aiSend").disabled=false;}
+});
+req(url("profile")).then(d=>showProfile(d.profile)).catch(()=>showLogin());
+</script>
+</body>
+</html>

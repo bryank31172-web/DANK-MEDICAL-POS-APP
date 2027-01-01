@@ -101,3 +101,32 @@ export async function indexList(key = "threads:index", { includeArchive = false 
   if (!includeArchive) return live;
   return live.concat((await getJSON(archiveKey(key))) || []);
 }
+
+// Atomic worker-specific clock change. A durable Redis store is mandatory;
+// a disconnected instance must not tell an employee their shift was recorded.
+export async function updateStaffShift(key, action, branch, at, note) {
+  if (!usingRedis()) throw new Error("Staff shift storage unavailable");
+  const script = `
+local raw = redis.call('GET', KEYS[1])
+local state = raw and cjson.decode(raw) or {history={}}
+local action, branch, at, note = ARGV[1], ARGV[2], ARGV[3], ARGV[4]
+if action == 'in' then
+  if state.open then return cjson.encode({ok=false,error='Shift already open'}) end
+  state.open = {branch=branch,inAt=at}
+elseif action == 'out' then
+  if not state.open then return cjson.encode({ok=false,error='No open shift'}) end
+  if state.open.branch ~= branch then return cjson.encode({ok=false,error='Clock out at the same branch'}) end
+  state.open.outAt=at
+  state.open.note=note
+  table.insert(state.history,1,state.open)
+  state.open=nil
+  while #state.history > 366 do table.remove(state.history) end
+else
+  return cjson.encode({ok=false,error='Invalid action'})
+end
+redis.call('SET',KEYS[1],cjson.encode(state),'EX',63072000)
+return cjson.encode({ok=true,state=state})
+`;
+  const result = await redis(["EVAL",script,"1",key,action,branch,at,note]);
+  return JSON.parse(result);
+}

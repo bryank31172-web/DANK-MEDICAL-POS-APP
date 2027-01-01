@@ -4277,18 +4277,22 @@ function GreenPOS() {
   // Local first (so existing devices and offline shifts keep working), then the
   // server, which holds the real PINs in env and refuses everyone if unset.
   const attemptLogin=async function(typed){
-    var found=staffByPin(staff,typed);
-    if(!found){
-      try{
-        var r=await fetch("/api/staff-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:typed})});
-        var d=await r.json();
-        if(d&&d.ok){
-          found=staff.find(function(s){return (d.id&&s.id===d.id)||(d.name&&String(s.name).toLowerCase()===String(d.name).toLowerCase());});
-          found=found?Object.assign({},found,{role:d.role||found.role,approved:true})
-                     :{id:d.id||9001,name:d.name||"Master",role:d.role||"owner",branch:"",approved:true,clockIns:[],pin:""};
-        }
-      }catch(e){}
-    }
+    var found=null;
+    // Server verification always wins over an old device's local PIN.
+    // Staff accounts never enter the legacy management-capable interface.
+    try{
+      var r=await fetch("/api/staff-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({pin:typed})});
+      var d=await r.json();
+      if(d&&d.ok){
+        if(d.accessMode==="staff"){window.location.assign("/staff-access.html");return true;}
+        found=staff.find(function(s){return (d.id&&s.id===d.id)||(d.name&&String(s.name).toLowerCase()===String(d.name).toLowerCase());});
+        found=found?Object.assign({},found,{role:d.role||found.role,approved:true})
+                   :{id:d.id||9001,name:d.name||"Master",role:d.role||"owner",branch:"",approved:true,clockIns:[],pin:""};
+      }else if(r.status===429||r.status===503){setLoginError("ตรวจสอบ PIN ไม่สำเร็จ / Try again");setPinInput("");return false;}
+    }catch(e){}
+    // Local legacy accounts continue to work offline. They cannot access
+    // protected server data without a server-issued management session.
+    if(!found)found=staffByPin(staff,typed);
     if(found&&found.approved){
       setCurrentStaff(found);setScreen("main");setPinInput("");setLoginError("");
       notify(t.welcome+", "+found.name+" \u2705");
@@ -5002,7 +5006,7 @@ function GreenPOS() {
     var unguarded=false;
     try{
       var r=await fetch("/api/staff-auth",{method:"POST",headers:{"Content-Type":"application/json"},
-        body:JSON.stringify({pin:claimForm.authPin||""})});
+        body:JSON.stringify({pin:claimForm.authPin||"",action:"verify"})});
       var d=await r.json();
       if(d&&d.error==="not configured"){
         unguarded=true;                       // no server PINs exist yet
@@ -6180,7 +6184,7 @@ const bizOf=function(p){if(p&&p.biz)return p.biz;return /\[\s*bar/i.test(String(
         <button onClick={syncStorehub} title="Sync with StoreHub" style={{...gs.btn(syncStatus==="syncing"?C.card2:syncStatus==="success"?"rgba(74,222,128,0.15)":C.card2,"#fff"),padding:"5px 9px",fontSize:11,border:`1px solid ${syncStatus==="success"?"rgba(74,222,128,0.3)":C.border}`}}>
           {syncStatus==="syncing"?"⏳":syncStatus==="success"?"✅":"🔄"}
         </button>
-        <button onClick={()=>{setCurrentStaff(null);setScreen("login");setCart([]);setSelCustomer(null);setActiveTab("pos");}} style={{...gs.btn(C.card2,"#fff"),padding:"5px 9px",fontSize:11,border:`1px solid ${C.border}`}}>⏏</button>
+        <button onClick={()=>{fetch("/api/staff-auth",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({action:"logout"})}).catch(function(){});setCurrentStaff(null);setScreen("login");setCart([]);setSelCustomer(null);setActiveTab("pos");}} style={{...gs.btn(C.card2,"#fff"),padding:"5px 9px",fontSize:11,border:`1px solid ${C.border}`}}>⏏</button>
         </div>
       </div>
 

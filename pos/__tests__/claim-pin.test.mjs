@@ -23,7 +23,7 @@ const openClaim=async(p)=>{
 };
 const fill=async(p,authPin)=>{
   await p.selectOption('select', {index:1}).catch(()=>{});
-  const ins=await p.$$('input[type=password]');
+  const ins=await p.$$('input[type=password]:not([name=pin])');
   if(ins.length>=3){ await ins[0].fill('223344'); await ins[1].fill('223344'); await ins[2].fill(authPin); }
   await p.click('button:has-text("ตั้ง PIN + เข้าใช้งาน")').catch(()=>{});
   await p.waitForTimeout(900);
