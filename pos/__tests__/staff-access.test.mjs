@@ -37,15 +37,15 @@ for(const [width,height] of [[390,844],[1280,900]]){
  await p.goto("http://127.0.0.1:8799/staff-access.html");
  await p.locator("#pin").fill("111111");await p.locator("#loginBtn").click();await expect(p,"#loginMsg",/Sign-in failed/);
  await p.locator("#pin").fill("345678");await p.locator("#loginBtn").click();await expect(p,"#name",/Fixture Worker/);
- await expect(p,"#sales",/100/);await p.locator("[data-view=inventory]").click();await expect(p,"#stockRows",/Pattanakarn product/);await expect(p,"#stockRows",/฿44/);await expect(p,"#stockRows",/฿120/);
+ await p.locator("#tabs [data-view=shift]").click();await expect(p,"#sales",/100/);await p.locator("[data-view=inventory]").click();await expect(p,"#stockRows",/Pattanakarn product/);await expect(p,"#stockRows",/฿44/);await expect(p,"#stockRows",/฿120/);
  assert.deepEqual(await p.locator("#branch option").allTextContents(),["Pattanakarn","Sathorn"]);checks++;
  const body=await p.locator("body").innerText();assert.doesNotMatch(body,/Profit|Finance|Management report|Payroll|Supplier|ค่าใช้จ่าย|เงินเดือน|กำไร/);checks++;
  await p.locator("#moreBtn").click();await p.locator("#moreMenu [data-view=assistant]").click();await p.locator("#aiQuestion").fill("How do I clock out?");await p.locator("#aiSend").click();await expect(p,"#aiAnswer",/SOP.*Clock out/);
- await p.locator("#moreBtn").click();await p.locator("#moreMenu [data-view=dashboard]").click();await expect(p,"#branchTotal",/300/);await p.locator("#salesScope").selectOption("Sathorn");await expect(p,"#branchTotal",/150/);await p.locator("[data-view=inventory]").click();await p.locator("#branch").selectOption("Sathorn");await expect(p,"#stockRows",/Sathorn product/);
+ await p.locator("#moreBtn").click();await p.locator("#moreMenu [data-view=dashboard]").click();await expect(p,"#branchTotal",/300/);await p.locator("#salesScope").selectOption("Sathorn");await expect(p,"#branchTotal",/150/);await p.locator("[data-view=inventory]").click();if(width<640)await p.locator("#branch").selectOption("Sathorn");else await p.locator("#headerBranches button").filter({hasText:"Sathorn"}).click();await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#search").fill("missing");await expect(p,"#stockMsg",/No items/);await p.locator("#search").fill("TEST");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#refresh").click();await expect(p,"#status",/Refresh complete/);
  await p.locator("#tabs [data-view=pos]").click();
- await p.locator("#posProducts button").first().click();await expect(p,"#cartTotal",/132/);
+ await p.locator("#posProducts button").first().click();if(width<640)await p.locator("#jumpCart").click();await expect(p,"#cartTotal",/132/);
  await p.locator("#cartItems button[aria-label^='เพิ่มจำนวน']").click();await expect(p,"#cartTotal",/264/);
  await p.locator("#cashGiven").fill("300");await expect(p,"#cashChange",/36/);
  assert.equal(await p.locator("#checkoutBtn").isEnabled(),false);
