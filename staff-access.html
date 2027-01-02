@@ -154,7 +154,7 @@ const clear=e=>e.replaceChildren();
 const elem=(tag,value,cls)=>{const e=document.createElement(tag);if(value!==undefined)e.textContent=value;if(cls)e.className=cls;return e;};
 const fmt=new Intl.NumberFormat("th-TH",{maximumFractionDigits:2});
 let profile=null,items=[],shift=null,requests=0,shiftRequest=0,aiRequest=0,branchRequest=0,activeView="shift";
-let cart=new Map(), pendingId=null, submitting=false, cartBranch="", loadedBranch="", activeReceipt=null, activeCategory="All", drawerOpen=false;
+let cart=new Map(), pendingId=null, submitting=false, cartBranch="", loadedBranch="", activeReceipt=null, activeCategory="All", drawerOpen=false, testClosed=false;
 let discountMode="none",discountValue="";
 const day=()=>new Intl.DateTimeFormat("en-CA",{timeZone:"Asia/Bangkok",year:"numeric",month:"2-digit",day:"2-digit"}).format(new Date());
 const labels={crm:"CRM",orders:"Orders",work:"Work",workshifts:"Shifts / Schedule",suggest:"Suggest",kitchen:"Kitchen",scale:"Scale & Print",bar:"Bar",marketing:"Marketing"};
@@ -258,10 +258,10 @@ const pendingKey=()=>profile?"dank_staff_bill_"+String(profile.id):"";
 function rememberPending(){try{if(profile&&pendingId)sessionStorage.setItem(pendingKey(),JSON.stringify({id:pendingId,branch:cartBranch}));}catch{}}
 function forgetPending(){try{if(profile)sessionStorage.removeItem(pendingKey());}catch{}}
 async function restorePending(){const current=profile;try{const saved=JSON.parse(sessionStorage.getItem(pendingKey())||"null");if(saved&&typeof saved.id==="string"&&profile.branches.includes(saved.branch)){pendingId=saved.id;cartBranch=saved.branch;$("branch").value=cartBranch;$("checkoutMsg").textContent="มีบิลที่ยังไม่ยืนยัน / An unresolved bill exists. Check its status.";go("pos");}}catch{}
- if(!profile?.canCheckout||pendingId)return;
- try{const d=await req(url("checkout-status"));if(profile!==current||!d.requestId)return;pendingId=d.requestId;cartBranch=d.branch;$("branch").value=d.branch;rememberPending();go("pos");applyBill(d);renderTill();}catch{}
+ if(!profile?.canCheckout)return;
+ try{const d=await req(url("checkout-status")+(pendingId?"&id="+encodeURIComponent(pendingId):""));if(profile!==current||!d.requestId)return;pendingId=d.requestId;cartBranch=d.branch;$("branch").value=d.branch;rememberPending();go("pos");applyBill(d);renderTill();}catch{}
 }
-function resetTill(logout=false){cart.clear();resetDiscount();activeCategory="All";setDrawer(false);pendingId=null;activeReceipt=null;submitting=false;cartBranch="";loadedBranch="";$("cashGiven").value="";$("cashConfirm").checked=false;$("checkoutMsg").textContent="";$("receipt").hidden=true;clear($("receiptDetails"));if(logout){clear($("posProducts"));clear($("cartItems"));$("posSearch").value="";}renderCart();}
+function resetTill(logout=false){cart.clear();resetDiscount();activeCategory="All";setDrawer(false);pendingId=null;activeReceipt=null;submitting=false;cartBranch="";loadedBranch="";$("cashGiven").value="";$("cashConfirm").checked=false;$("checkoutMsg").textContent="";$("receipt").hidden=true;clear($("receiptDetails"));if(logout){testClosed=false;clear($("posProducts"));clear($("cartItems"));$("posSearch").value="";}renderCart();}
 function resetDiscount(){discountMode="none";discountValue="";$("discountValue").value="";}
 function currentDiscount(){return discountMode==="none"?{mode:"none"}:{mode:discountMode,value:discountValue.trim()===""?NaN:Number(discountValue)};}
 function discountEligible(){return cart.size===1&&[...cart.values()][0].checkoutAllowed===true;}
@@ -302,11 +302,11 @@ function renderTill(){
  clear($("posCategories"));
  for(const cat of ["All",...categories]){const btn=elem("button",(cat==="All"?"✳ ทั้งหมด":categoryIcon(cat)+" "+cat));btn.type="button";btn.setAttribute("aria-pressed",String(activeCategory===cat));btn.addEventListener("click",()=>{activeCategory=cat;renderTill();});$("posCategories").append(btn);}
  const found=source.filter(i=>(activeCategory==="All"||(i.category||"Other")===activeCategory)&&(String(i.name).toLowerCase().includes(q)||String(i.sku||"").toLowerCase().includes(q))).sort((a,b)=>categoryRank(a.category)-categoryRank(b.category)||a.name.localeCompare(b.name));
- $("checkoutNotice").textContent=enabled()?"ทดลองเงินสด: กาแฟ 1 บิลที่พัฒนาการเท่านั้น / One coffee cash pilot at Pattanakarn only.":"ยังไม่เปิดบันทึกบิลจริง / Live checkout not enabled.";$("checkoutNotice").hidden=false;
+ $("checkoutNotice").textContent=testClosed?"ปิดการทดสอบแล้ว ยังไม่เปิดขายจริง / Pilot closed — live checkout disabled.":enabled()?"ทดลองเงินสด: กาแฟ 1 บิลที่พัฒนาการเท่านั้น / One coffee cash pilot at Pattanakarn only.":"ยังไม่เปิดบันทึกบิลจริง / Live checkout not enabled.";$("checkoutNotice").hidden=false;
  $("posMsg").textContent=loadedBranch!==$("branch").value?"กำลังโหลดสินค้า / Loading products":found.length+" รายการ / items";
  clear($("posProducts"));
  for(const item of found){
-  const cn=cleanProduct(item),low=item.quantity>0&&item.quantity<=10,sold=item.quantity<=0,btn=elem("button",undefined,"product-tile"+(sold?" sold":low?" low":""));btn.type="button";btn.disabled=pendingId!==null||submitting||sold||item.price<=0||!item.id||(enabled()&&item.checkoutAllowed!==true);
+  const cn=cleanProduct(item),low=item.quantity>0&&item.quantity<=10,sold=item.quantity<=0,btn=elem("button",undefined,"product-tile"+(sold?" sold":low?" low":""));btn.type="button";btn.disabled=testClosed||pendingId!==null||submitting||sold||item.price<=0||!item.id||(enabled()&&item.checkoutAllowed!==true);
   const photo=elem("div",undefined,"tile-photo"),img=elem("img");img.loading="lazy";img.decoding="async";img.alt="";img.src=item.image||item.fallbackImage||"/assets/products/generated-fallbacks/retail.webp";
   img.addEventListener("error",()=>{const fallback=item.fallbackImage||"/assets/products/generated-fallbacks/retail.webp";if(img.getAttribute("src")!==fallback)img.src=fallback;else img.hidden=true;},{once:true});photo.append(img,elem("span",cn.tag,"tile-tag"));if(low)photo.append(elem("span","LOW","tile-low"));if(sold)photo.append(elem("span","SOLD OUT","tile-sold"));
   btn.append(photo,elem("div",cn.short,"tile-name"),elem("div",baht(item.price),"tile-price"),elem("small","/"+(item.unit||"pc")+" · "+fmt.format(item.quantity)+" left"));
@@ -349,7 +349,7 @@ function renderCart(){
  $("cashChange").textContent=p.valid?baht(Math.max(0,roundMoney((Number($("cashGiven").value)||0)-p.total))):"—";
  $("clearCart").disabled=frozen||!cart.size;$("cashGiven").disabled=frozen||!cart.size||!p.valid;$("cashConfirm").disabled=frozen||!cart.size||!p.valid;
  $("checkoutBtn").textContent="✅ ขาย / Checkout — "+(p.valid?baht(p.total):"—");
- $("checkoutBtn").disabled=!enabled()||frozen||!p.valid||!cart.size||count!==1||$("branch").value!=="Pattanakarn"||[...cart.values()].some(i=>i.checkoutAllowed!==true)||loadedBranch!==$("branch").value||cartBranch!==$("branch").value||!$("cashConfirm").checked||!$("cashGiven").value||Number($("cashGiven").value)<p.total;
+ $("checkoutBtn").disabled=testClosed||!enabled()||frozen||!p.valid||!cart.size||count!==1||$("branch").value!=="Pattanakarn"||[...cart.values()].some(i=>i.checkoutAllowed!==true)||loadedBranch!==$("branch").value||cartBranch!==$("branch").value||!$("cashConfirm").checked||!$("cashGiven").value||Number($("cashGiven").value)<p.total;
  $("checkBill").hidden=!pendingId||submitting;$("branch").disabled=frozen;$("logout").disabled=submitting;
 }
 function showReceipt(receipt){
@@ -360,6 +360,10 @@ function showReceipt(receipt){
  $("receipt").hidden=false;
 }
 function applyBill(d){
+ if(d.state==="test_closed"||d.state==="test_review"){
+  testClosed=true;forgetPending();pendingId=null;activeReceipt=null;cart.clear();resetDiscount();$("cashGiven").value="";$("cashConfirm").checked=false;$("receipt").hidden=true;setDrawer(false);
+  $("checkoutMsg").textContent=(d.state==="test_review"?"พบรายการทดสอบใน StoreHub กรุณาแจ้งผู้จัดการ / Test found in StoreHub — manager review required. ":"ปิดบิลทดสอบแล้ว ไม่ได้รับเงินจริง / Test closed, no cash received. StoreHub not confirmed. ")+(d.ref||"");refresh();return;
+ }
  if(d.state==="saved"&&d.receipt){forgetPending();pendingId=null;cart.clear();$("cashGiven").value="";$("cashConfirm").checked=false;$("checkoutMsg").textContent="บันทึกสำเร็จ / Sale saved";showReceipt(d.receipt);refresh();}
  else {if(d.requestId){pendingId=d.requestId;cartBranch=d.branch;rememberPending();} $("checkoutMsg").textContent="ยังไม่ทราบผลบิล / Bill outcome unconfirmed. ห้ามรับเงินหรือเปิดบิลซ้ำ / Do not charge or create another bill. "+(d.ref||"");}
 }

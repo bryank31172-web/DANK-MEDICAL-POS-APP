@@ -16,7 +16,9 @@ const keyOf=(a,id)=>"pos:staff-checkout:"+encodeURIComponent(String(a.id))+":"+i
 const pilotKey=()=> "pos:staff-checkout-pilot:"+encodeURIComponent(process.env.STAFF_CHECKOUT_PILOT_ID||"");
 const activeKey=a=>"pos:staff-checkout-active:"+encodeURIComponent(String(a.id));
 const fail=(status,error)=>({status,body:{error}});
-const send=(status,record)=>({status,body:{ok:true,state:record.state,ref:record.ref,requestId:record.requestId,branch:record.receipt.branch,...(record.state==="saved"?{receipt:record.receipt}:{}),...(record.state==="rejected"?{error:"StoreHub rejected the bill. Contact your manager before re-entering."}:{}),...(record.state==="pending"?{message:"Bill outcome unconfirmed. Do not charge again or create another receipt."}:{})}});
+// A manager-confirmed test records no real cash. Keep the original attempt
+// and pilot reservation for reconciliation; never issue a paid receipt for it.
+const send=(status,record)=>record.testOnly?.noCashReceived===true?{status:200,body:{ok:true,state:record.state==="saved"?"test_review":"test_closed",ref:record.ref,requestId:record.requestId,branch:record.receipt.branch}}:({status,body:{ok:true,state:record.state,ref:record.ref,requestId:record.requestId,branch:record.receipt.branch,...(record.state==="saved"?{receipt:record.receipt}:{}),...(record.state==="rejected"?{error:"StoreHub rejected the bill. Contact your manager before re-entering."}:{}),...(record.state==="pending"?{message:"Bill outcome unconfirmed. Do not charge again or create another receipt."}:{})}});
 function auth(){
  const u=process.env.STOREHUB_USER,k=process.env.STOREHUB_KEY;
  if(!u||!k)throw Error("StoreHub unavailable");
