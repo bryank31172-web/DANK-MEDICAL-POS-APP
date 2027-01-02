@@ -75,23 +75,27 @@ export function checkoutPricing(products, inventory, input, account = null) {
  const undiscountedTotal=money(grossSubtotal+money(grossSubtotal*0.10));
  return {items,grossSubtotal,subtotal,discount,serviceCharge,total,undiscountedTotal};
 }
+// StoreHub's live transaction list uses invoiceNumber, not an internal id.
+// Keep legacy identifiers as a fallback, but never infer a receipt from a total
+// alone. A voided or ambiguous bill is not a successful checkout.
+const billId=t=>[t?.invoiceNumber,t?.id,t?.transactionId,t?._id].find(v=>(typeof v==="string"&&v.trim())||(typeof v==="number"&&Number.isFinite(v)&&v>0));
 function matches(t,r){
- return t&&t.refId===r.ref&&(t.id??t.transactionId??t._id)&&Number(t.total)===r.receipt.total&&String(t.storeId)===String(r.storeId)&&String(t.employeeId)===String(r.employeeId);
+ return !!(t&&t.refId===r.ref&&billId(t)&&t.isCancelled!==true&&Number(t.total)===r.receipt.total&&String(t.storeId)===String(r.storeId)&&String(t.employeeId)===String(r.employeeId));
 }
 async function reconcile(a,key,record){
  if(record.state!=="pending")return record;
  try{
-  const start=new Date(record.createdAt).toISOString().slice(0,10);
-  const end=new Date(Date.parse(record.createdAt)+86400000).toISOString().slice(0,10);
-  for(let page=1;page<=5;page++){
-   const rows=await get("transactions?"+new URLSearchParams({from:start,to:end,page:String(page),limit:"100"}));
-   const match=rows.find(t=>matches(t,record));
-   if(match){
-    const saved={...record,state:"saved",receipt:{...record.receipt,storehubBillId:String(match.id??match.transactionId??match._id)}};await saveStaffCheckout(key,saved,activeKey(a));return saved;
-   }
-   if(rows.length<100)break;
+  // Bangkok business date; query the same inclusive date-range API used by
+  // the management reporting proxy. Do not POST again, even if no row exists.
+  const localTime=Date.parse(record.createdAt)+7*3600000;
+  const start=new Date(localTime).toISOString().slice(0,10);
+  const end=new Date(localTime+86400000).toISOString().slice(0,10);
+  const rows=await get("transactions?"+new URLSearchParams({from:start,to:end}));
+  const candidates=rows.filter(t=>matches(t,record));
+  if(candidates.length===1){
+   const saved={...record,state:"saved",receipt:{...record.receipt,storehubBillId:String(billId(candidates[0]))}};await saveStaffCheckout(key,saved,activeKey(a));return saved;
   }
- }catch{}
+ }catch{console.warn("Staff checkout: reconciliation read unavailable");}
  return record;
 }
 export async function checkoutStatus(a,id){
@@ -146,18 +150,19 @@ export async function checkout(a,b){
    // and the discount amount remain in the durable scoped receipt for audit.
    body:JSON.stringify({refId:ref,storeId,employeeId:a.storehubEmployeeId,transactionType:"Sale",transactionTime:receipt.createdAt,subTotal:pricing.subtotal,total:pricing.total,serviceCharge:pricing.serviceCharge,discount:0,items:pricing.items.map(i=>({productId:i.id,quantity:i.qty,unitPrice:i.price,total:i.lineTotal})),payments:[{paymentMethod:"Cash",amount:pricing.total}]}),
    signal:AbortSignal.timeout(15000),
-  });}catch{return send(202,pending);}
+  });}catch{console.warn("Staff checkout: StoreHub POST network outcome unknown");return send(202,pending);}
   // Only a positive acceptance with an identifiable matching transaction
   // is a confirmed receipt. Unclear bodies stay pending for reconciliation.
   if(!response.ok){
    // Even a duplicate conflict may mean StoreHub already has this reference.
    // Do not automatically release a rejected/ambiguous bill for re-entry.
+   console.warn("Staff checkout: StoreHub POST HTTP",response.status);
    return send(202,pending);
   }
-  let result;try{result=await response.json();}catch{return send(202,pending);}
+  let result;try{result=await response.json();}catch{console.warn("Staff checkout: StoreHub POST response is not JSON");return send(202,pending);}
   const received=result?.data??result?.transaction??result;
-  if(!matches(received,pending))return send(202,pending);
-  const saved={...pending,state:"saved",receipt:{...receipt,storehubBillId:String(received.id??received.transactionId??received._id)}};
+  if(!matches(received,pending)){console.warn("Staff checkout: StoreHub POST response not confirmed");return send(202,pending);}
+  const saved={...pending,state:"saved",receipt:{...receipt,storehubBillId:String(billId(received))}};
   try{await saveStaffCheckout(key,saved,activeKey(a));}catch{return send(202,pending);}
   return send(200,saved);
  }finally{try{await releaseCheckoutLock(lock,ref);}catch{}}

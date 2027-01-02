@@ -22,9 +22,12 @@ globalThis.fetch=async(url,opt={})=>{
  if(url.endsWith("/stores"))return {ok:true,json:async()=>[{id:"s1",name:"DANK Pattanakarn"},{id:"s2",name:"DANK Sathorn"},{id:"s3",name:"224 Bar"}]};
  if(url.endsWith("/products"))return {ok:true,json:async()=>products};
  if(url.includes("/inventory/"))return {ok:true,json:async()=>inventory};
- if(url.includes("/transactions?"))return {ok:true,json:async()=>mode==="reconcile"?[last]:[]};
+ if(url.includes("/transactions?")){
+  const query=new URL(url).searchParams;assert(query.has("from")&&query.has("to"));assert(!query.has("page"));
+  return {ok:true,json:async()=>mode==="reconcile"?[last]:mode==="wrong-ref"?[{...last,refId:"another"}]:mode==="cancelled"?[{...last,isCancelled:true}]:mode==="ambiguous"?[last,{...last,invoiceNumber:"other"}]:[]};
+ }
  if(url.endsWith("/transactions")&&opt.method==="POST"){
-  posts++;const b=JSON.parse(opt.body);assert.equal(b.storeId,"s1");assert.equal(b.employeeId,"e1");assert.equal(b.total,expected.total);assert.equal(b.payments[0].amount,expected.total);assert.equal(b.items[0].unitPrice,expected.price);assert.equal(b.discount,0);assert(!("cost" in b.items[0]));last={...b,id:"t1"};
+  posts++;const b=JSON.parse(opt.body);assert.equal(b.storeId,"s1");assert.equal(b.employeeId,"e1");assert.equal(b.total,expected.total);assert.equal(b.payments[0].amount,expected.total);assert.equal(b.items[0].unitPrice,expected.price);assert.equal(b.discount,0);assert(!("cost" in b.items[0]));last={...b,invoiceNumber:"INV-001"};
   if(mode==="timeout")throw Error("network timeout");
   return {ok:true,json:async()=>last};
  }
@@ -82,7 +85,7 @@ assert.equal((await checkout(a,{...body,items:[{...body.items[0],staffCost:1,dis
 assert.equal((await checkout(a,{...body,items:[{...body.items[0],discount:{mode:"price",value:50}}],total:117.7})).status,409);
 assert.equal(posts,0);
 
-let r=await checkout(a,body);assert.equal(r.body.state,"saved");assert.equal(r.body.receipt.change,82.3);assert.equal(posts,1);
+let r=await checkout(a,body);assert.equal(r.body.state,"saved");assert.equal(r.body.receipt.change,82.3);assert.equal(r.body.receipt.storehubBillId,"INV-001");assert.equal(posts,1);
 assert.doesNotMatch(JSON.stringify(r.body),/"cost"|employeeId|storeId/);
 r=await checkout(a,body);assert.equal(r.body.state,"saved");assert.equal(posts,1);
 const b={...body,requestId:"id-223456789012345"};
@@ -92,7 +95,8 @@ r=await checkout(a,b);assert.equal(r.status,202);assert.equal(r.body.state,"pend
 r=await checkout(a,b);assert.equal(r.status,202);assert.equal(posts,2);
 r=await checkout(a,{...body,requestId:"id-323456789012345"});assert.equal(r.body.requestId,b.requestId);assert.equal(posts,2);
 r=await checkoutStatus(a,b.requestId);assert.equal(r.status,202);
-mode="reconcile";r=await checkoutStatus(a,b.requestId);assert.equal(r.body.state,"saved");
+for(const invalid of ["wrong-ref","cancelled","ambiguous"]){mode=invalid;r=await checkoutStatus(a,b.requestId);assert.equal(r.body.state,"pending");assert.equal(posts,2);}
+mode="reconcile";r=await checkoutStatus(a,b.requestId);assert.equal(r.body.state,"saved");assert.equal(r.body.receipt.storehubBillId,"INV-001");assert.equal(posts,2);
 assert.equal((await checkoutStatus({...a,id:99},b.requestId)).status,404);
 process.env.STAFF_CHECKOUT_PILOT_ID="fixture-pilot-0003";mode="ok";expected={price:50,total:55};
 const discounted={...body,requestId:"id-423456789012345",items:[{...body.items[0],discount:{mode:"price",value:50}}],total:55,cashGiven:55};
