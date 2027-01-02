@@ -104,4 +104,14 @@ r=await checkout(a,discounted);assert.equal(r.body.state,"saved");assert.equal(r
 assert.doesNotMatch(JSON.stringify(r.body),/"cost"|employeeId|storeId/);
 assert.equal((await checkout(a,{...discounted,requestId:"id-523456789012345"})).status,409);assert.equal(posts,3);
 
+// A confirmed no-cash test remains auditable and may be reconciled later,
+// but cannot be represented to Staff as a paid receipt or replayed.
+process.env.STAFF_CHECKOUT_PILOT_ID="fixture-pilot-0004";mode="timeout";expected={price:50,total:55};
+const test={...discounted,requestId:"id-623456789012345"};
+r=await checkout(a,test);assert.equal(r.body.state,"pending");assert.equal(posts,4);
+const testKey="pos:staff-checkout:4:"+test.requestId;
+const testRecord=JSON.parse(key.get(testKey));key.set(testKey,JSON.stringify({...testRecord,testOnly:{noCashReceived:true}}));
+r=await checkoutStatus(a,test.requestId);assert.equal(r.status,200);assert.equal(r.body.state,"test_closed");assert(!r.body.receipt);assert.equal(posts,4);
+mode="reconcile";r=await checkoutStatus(a,test.requestId);assert.equal(r.body.state,"test_review");assert(!r.body.receipt);assert.equal(posts,4);
+r=await checkout(a,test);assert.equal(r.body.state,"test_review");assert.equal(posts,4);
 console.log("Staff checkout: permissions, price/stock validation, Master service charge, cash validation, durable idempotency, uncertain outcome and reconciliation passed.");
