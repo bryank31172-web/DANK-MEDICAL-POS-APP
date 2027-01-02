@@ -1,6 +1,7 @@
 // Staff till: only the server decides the branch, employee, prices and stock.
 // Live writes are explicitly gated until a designated StoreHub test is verified.
 import { createHash } from "node:crypto";
+import { adjustedStaffCost, discountedPrice } from "../assets/staff-discount.mjs";
 import { getJSON, usingRedis, claimStaffCheckout, saveStaffCheckout, acquireCheckoutLock, releaseCheckoutLock } from "./_store.js";
 const idPattern=/^[a-zA-Z0-9_-]{15,80}$/;
 const money=x=>Math.round(x*100)/100;
@@ -47,7 +48,7 @@ export async function staffCheckoutAvailable(a,branch){
  if(!staffCheckoutConfigured(a)||branch!=="Pattanakarn")return false;
  try{return !await getJSON(pilotKey())&&!await getJSON(activeKey(a));}catch{return false;}
 }
-export function checkoutPricing(products, inventory, input) {
+export function checkoutPricing(products, inventory, input, account = null) {
  if(!Array.isArray(input)||!input.length||input.length>50)throw Error("Select 1–50 products");
  const catalog=new Map(products.filter(p=>!p.isParentProduct&&!p.isDeleted&&p.isActive!==false).map(p=>[String(p.id),p]));
  const counts=new Map();for(const x of inventory){const id=String(x.productId??x.id??"");const q=Number(x.quantityOnHand??x.qty??x.quantity??x.stock??x.onHand);if(id&&Number.isFinite(q))counts.set(id,(counts.get(id)||0)+q);}
@@ -60,12 +61,19 @@ export function checkoutPricing(products, inventory, input) {
   const unitPrice=Math.round(Number(p.unitPrice)*1.07);
   if(!Number.isFinite(unitPrice)||unitPrice<=0)throw Error("Product price unavailable");
   if(line.price!==unitPrice)throw Error("Price changed. Refresh the cart.");
-  items.push({id:line.id,name:String(p.name||"Product"),qty:line.qty,price:unitPrice,lineTotal:money(unitPrice*line.qty)});
+  // Ignore any client-supplied floor/cost or computed discounted price.
+  const floor=account?.viewAdjustedCost===true?adjustedStaffCost(p.cost,account.staffCostMultiplier):null;
+  const requested=line.discount===undefined?{mode:"none"}:line.discount;
+  const price=discountedPrice(unitPrice,floor,requested);
+  const listTotal=money(unitPrice*line.qty),lineTotal=money(price*line.qty);
+  items.push({id:line.id,name:String(p.name||"Product"),qty:line.qty,listPrice:unitPrice,price,lineTotal,discount:money(listTotal-lineTotal)});
  }
- const subtotal=money(items.reduce((v,i)=>v+i.lineTotal,0));
- // Same service charge as the existing Master till; listed separately.
+ const grossSubtotal=money(items.reduce((v,i)=>v+money(i.listPrice*i.qty),0)),subtotal=money(items.reduce((v,i)=>v+i.lineTotal,0));
+ const discount=money(grossSubtotal-subtotal);
+ // Same service charge as the existing Master till, on the net sale amount.
  const serviceCharge=money(subtotal*0.10),total=money(subtotal+serviceCharge);
- return {items,subtotal,serviceCharge,total};
+ const undiscountedTotal=money(grossSubtotal+money(grossSubtotal*0.10));
+ return {items,grossSubtotal,subtotal,discount,serviceCharge,total,undiscountedTotal};
 }
 function matches(t,r){
  return t&&t.refId===r.ref&&(t.id??t.transactionId??t._id)&&Number(t.total)===r.receipt.total&&String(t.storeId)===String(r.storeId)&&String(t.employeeId)===String(r.employeeId);
@@ -96,6 +104,7 @@ export async function checkoutStatus(a,id){
  const updated=await reconcile(a,key,record);return send(updated.state==="pending"?202:200,updated);
 }
 export async function checkout(a,b){
+ if(process.env.VERCEL_ENV==="preview")return fail(503,"Preview only — no bill recorded.");
  if(!a.canCheckout)return fail(403,"Checkout not authorized");
  if(!staffCheckoutConfigured(a))return fail(503,"Live checkout is not configured.");
  if(!b||!idPattern.test(b.requestId||"")||!a.branches.includes(b.branch)||b.branch!=="Pattanakarn")return fail(400,"Invalid bill or branch");
@@ -120,11 +129,11 @@ export async function checkout(a,b){
   let pricing;try{
    // The allowlist is enforced server-side on the fresh upstream catalogue.
    // A client cannot override it by crafting a checkout request.
-   pricing=checkoutPricing(products,inventory,b.items);
+   pricing=checkoutPricing(products,inventory,b.items,a);
    const allowedIds=new Set(products.filter(staffCheckoutProductAllowed).map(p=>String(p.id)));
    if(pricing.items.some(i=>!allowedIds.has(i.id)))return fail(403,"Product not approved for Staff checkout.");
   }catch(e){return fail(409,e.message);}
-  if(pricing.total!==Number(process.env.STAFF_CHECKOUT_PILOT_TOTAL)||b.total!==pricing.total||!Number.isFinite(b.cashGiven)||b.cashGiven<pricing.total||b.cashGiven>1000000||money(b.cashGiven)!==b.cashGiven)return fail(409,"Total changed or cash is insufficient");
+  if(pricing.undiscountedTotal!==Number(process.env.STAFF_CHECKOUT_PILOT_TOTAL)||b.total!==pricing.total||!Number.isFinite(b.cashGiven)||b.cashGiven<pricing.total||b.cashGiven>1000000||money(b.cashGiven)!==b.cashGiven)return fail(409,"Total changed or cash is insufficient");
   const receipt={ref,createdAt:new Date().toISOString(),branch:b.branch,staff:a.name,method:"cash",cashGiven:b.cashGiven,change:money(b.cashGiven-pricing.total),...pricing};
   const pending={state:"pending",ref,requestId:b.requestId,createdAt:receipt.createdAt,receipt,storeId,employeeId:a.storehubEmployeeId};
   if(!await claimStaffCheckout(key,pending,activeKey(a),pilotKey())){const cur=await getJSON(activeKey(a));const stored=await getJSON(key)||(cur&&await getJSON(keyOf(a,cur.id)));return stored?send(stored.state==="pending"?202:200,stored):fail(409,"Unresolved bill. Contact the manager.");}
@@ -133,6 +142,8 @@ export async function checkout(a,b){
   let response;
   try{response=await fetch("https://api.storehubhq.com/transactions",{
    method:"POST",headers:{Authorization:auth(),"Content-Type":"application/json",Accept:"application/json"},
+   // Submit the net line prices to avoid discount being taken twice. Original price
+   // and the discount amount remain in the durable scoped receipt for audit.
    body:JSON.stringify({refId:ref,storeId,employeeId:a.storehubEmployeeId,transactionType:"Sale",transactionTime:receipt.createdAt,subTotal:pricing.subtotal,total:pricing.total,serviceCharge:pricing.serviceCharge,discount:0,items:pricing.items.map(i=>({productId:i.id,quantity:i.qty,unitPrice:i.price,total:i.lineTotal})),payments:[{paymentMethod:"Cash",amount:pricing.total}]}),
    signal:AbortSignal.timeout(15000),
   });}catch{return send(202,pending);}

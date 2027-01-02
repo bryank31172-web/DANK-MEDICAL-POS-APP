@@ -6,6 +6,7 @@ import { getJSON, updateStaffShift, usingRedis } from "./_store.js";
 import { requireRate } from "./_ratelimit.js";
 import { staffAsk } from "./_staff-ai.mjs";
 import { checkout, checkoutStatus, staffCheckoutProductAllowed, staffCheckoutAvailable } from "./_staff-checkout.mjs";
+import { adjustedStaffCost } from "../assets/staff-discount.mjs";
 import { applyPhotos, generatedPhotoFor } from "./_photos.js";
 
 const norm = s => String(s || "").toLowerCase().replace(/[^a-z0-9]/g,"");
@@ -35,11 +36,7 @@ const bkkDate = d => Number.isFinite(d) ? new Date(d+7*3600000).toISOString().sl
 const n = x => Number.isFinite(+x) ? +x : 0;
 const qty = x => n(x.quantityOnHand ?? x.qty ?? x.quantity ?? x.stock ?? x.onHand);
 const money = x => Math.round(x*100)/100;
-const staffCost = (raw,multiplier) => {
-  // A missing cost is not a zero-cost item. No guessed or inferred value.
-  if(raw === null || raw === undefined || raw === "" || !Number.isFinite(Number(raw)) || Number(raw)<=0) return null;
-  return money(Number(raw)*multiplier);
-};
+const staffCost = adjustedStaffCost;
 
 export async function ownStock(a, branch) {
   const stores = (await scopedStores(a)).filter(s=>branchOf(s)===branch);

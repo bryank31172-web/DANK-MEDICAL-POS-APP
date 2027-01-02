@@ -21,8 +21,8 @@ for(const [width,height] of [[390,844],[1280,900]]){
    if(action==="profile")return reply(route,200,{ok:true,profile});
    if(action==="ask"){assert.equal(route.request().postDataJSON().question,"How do I clock out?");return reply(route,200,{ok:true,answer:"Enter a shift summary and tap Clock out.",source:"SOP"});}
    if(action==="checkout-status")return reply(route,200,{ok:true,state:"none"});
-   if(action==="checkout"){const q=route.request().postDataJSON();assert.equal(q.total,264);assert.equal(q.cashGiven,300);assert.equal(q.items[0].qty,2);return reply(route,200,{ok:true,state:"saved",requestId:q.requestId,branch:q.branch,receipt:{ref:"DCK-FIXTURE",branch:q.branch,createdAt:"2027-01-02T08:00:00Z",items:[{name:"Sathorn product",qty:2,lineTotal:240}],total:264,cashGiven:300,change:36}});}
-   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{id:"prod1",name:branch+" product",sku:"TEST",price:120,staffCost:44,quantity:5,checkoutAllowed:true}]});
+   if(action==="checkout"){const q=route.request().postDataJSON();assert.equal(q.total,55);assert.equal(q.cashGiven,60);assert.equal(q.items[0].qty,1);assert.equal(q.branch,"Pattanakarn");assert.deepEqual(q.items[0].discount,{mode:"price",value:50});return reply(route,200,{ok:true,state:"saved",requestId:q.requestId,branch:q.branch,receipt:{ref:"DCK-FIXTURE",branch:q.branch,createdAt:"2027-01-02T08:00:00Z",items:[{name:"Pattanakarn product",qty:1,lineTotal:50}],grossSubtotal:120,discount:70,serviceCharge:5,total:55,cashGiven:60,change:5}});}
+   if(action==="stock")return reply(route,200,{ok:true,available:true,items:[{id:"prod1",name:branch+" product",sku:"TEST",price:120,staffCost:44,quantity:5,checkoutAllowed:branch==="Pattanakarn"}]});
    if(action==="branch-sales")return reply(route,200,{ok:true,available:true,date:u.searchParams.get("date"),total:branch==="all"?300:150,bills:3,refunds:0,summaries:[{branch:branch==="all"?"Pattanakarn":branch,total:150,bills:3,refunds:0}]});
    if(action==="sales")return reply(route,200,{ok:true,available:true,date:"2027-01-01",total:100,bills:2,refunds:0});
    if(action==="shifts")return reply(route,200,{ok:true,open,history});
@@ -45,12 +45,22 @@ for(const [width,height] of [[390,844],[1280,900]]){
  await p.locator("#search").fill("missing");await expect(p,"#stockMsg",/No items/);await p.locator("#search").fill("TEST");await expect(p,"#stockRows",/Sathorn product/);
  await p.locator("#refresh").click();await expect(p,"#status",/Refresh complete/);
  await p.locator("#tabs [data-view=pos]").click();
+ assert.equal(await p.locator("#posProducts button").first().isEnabled(),false);
+ await p.locator("#posBranches button").filter({hasText:"Pattanakarn"}).click();
+ await p.waitForFunction(()=>document.querySelector("#posProducts button:not(:disabled)"));
  await p.locator("#posProducts button").first().click();if(width<640)await p.locator("#jumpCart").click();await expect(p,"#cartTotal",/132/);
- await p.locator("#cartItems button[aria-label^='เพิ่มจำนวน']").click();await expect(p,"#cartTotal",/264/);
- await p.locator("#cashGiven").fill("300");await expect(p,"#cashChange",/36/);
+ assert.equal(await p.locator("#cartItems button[aria-label^='เพิ่มจำนวน']").isEnabled(),false);
+ await p.locator("[data-discount=percent]").click();await p.locator("#discountValue").fill("10");await expect(p,"#cartTotal",/118.8/);await expect(p,"#cartDiscount",/12/);
+ await p.locator("#discountValue").fill("90");await expect(p,"#discountError",/ต่ำกว่าต้นทุน/);assert.equal(await p.locator("#checkoutBtn").isEnabled(),false);
+ await p.locator("[data-discount=amount]").click();await p.locator("#discountValue").fill("20");await expect(p,"#cartTotal",/110/);
+ await p.locator("[data-discount=price]").click();await p.locator("#discountValue").fill("43.99");await expect(p,"#discountError",/ต่ำกว่าต้นทุน/);
+ await p.locator("#discountValue").fill("44");await expect(p,"#cartTotal",/48.4/);
+ await p.locator("#discountValue").fill("50");await expect(p,"#cartTotal",/55/);await expect(p,"#cartDiscount",/70/);
+ await p.locator("#cashGiven").fill("60");await expect(p,"#cashChange",/5/);
  assert.equal(await p.locator("#checkoutBtn").isEnabled(),false);
- await p.locator("#cashConfirm").check();await p.locator("#checkoutBtn").click();await expect(p,"#receiptDetails",/DCK-FIXTURE/);
+ await p.locator("#cashConfirm").check();await p.locator("#checkoutBtn").click();await expect(p,"#receiptDetails",/DCK-FIXTURE/);await expect(p,"#receiptDetails",/Discount/);
  await p.locator("#newSale").click();assert.equal(await p.locator("#receipt").isVisible(),false);checks++;
+ if(width<640)await p.locator("#branch").selectOption("Sathorn");else await p.locator("#headerBranches button").filter({hasText:"Sathorn"}).click();
 
  await p.locator("#tabs [data-view=shift]").click();await p.locator("#clock").click();await expect(p,"#clockState",/Sathorn/);
  await p.locator("#note").fill("Fixture shift handover");

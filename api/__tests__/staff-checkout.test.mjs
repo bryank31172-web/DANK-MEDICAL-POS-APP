@@ -4,10 +4,10 @@ process.env.UPSTASH_REDIS_REST_TOKEN="fixture";
 process.env.STOREHUB_USER="fixture";
 process.env.STOREHUB_KEY="fixture";
 const {checkout,checkoutStatus,checkoutPricing,staffCheckoutProductAllowed,staffCheckoutConfigured}=await import("../_staff-checkout.mjs");
-const a={id:4,name:"Test cashier",canCheckout:true,branches:["Pattanakarn","Sathorn"],storehubEmployeeId:"e1"};
+const a={id:4,name:"Test cashier",canCheckout:true,branches:["Pattanakarn","Sathorn"],storehubEmployeeId:"e1",viewAdjustedCost:true,staffCostMultiplier:1.1};
 const products=[{id:"p1",name:"Coffee",unitPrice:100,cost:25},{id:"p2",name:"Snack",unitPrice:20,cost:10}];
 const inventory=[{productId:"p1",quantityOnHand:10},{productId:"p2",quantityOnHand:5}];
-const key=new Map();let posts=0,mode="ok",last;
+const key=new Map();let posts=0,mode="ok",last,expected={price:107,total:117.7};
 globalThis.fetch=async(url,opt={})=>{
  if(url==="https://redis.test"){const [cmd,k,v,...rest]=JSON.parse(opt.body);let result=null;
    if(cmd==="GET")result=key.get(k)||null;else if(cmd==="SET"){if(!rest.includes("NX")||!key.has(k)){key.set(k,v);result="OK";}}
@@ -24,7 +24,7 @@ globalThis.fetch=async(url,opt={})=>{
  if(url.includes("/inventory/"))return {ok:true,json:async()=>inventory};
  if(url.includes("/transactions?"))return {ok:true,json:async()=>mode==="reconcile"?[last]:[]};
  if(url.endsWith("/transactions")&&opt.method==="POST"){
-  posts++;const b=JSON.parse(opt.body);assert.equal(b.storeId,"s1");assert.equal(b.employeeId,"e1");assert.equal(b.total,117.7);assert.equal(b.payments[0].amount,117.7);assert.equal(b.items[0].unitPrice,107);assert(!("cost" in b.items[0]));last={...b,id:"t1"};
+  posts++;const b=JSON.parse(opt.body);assert.equal(b.storeId,"s1");assert.equal(b.employeeId,"e1");assert.equal(b.total,expected.total);assert.equal(b.payments[0].amount,expected.total);assert.equal(b.items[0].unitPrice,expected.price);assert.equal(b.discount,0);assert(!("cost" in b.items[0]));last={...b,id:"t1"};
   if(mode==="timeout")throw Error("network timeout");
   return {ok:true,json:async()=>last};
  }
@@ -35,6 +35,24 @@ const p=checkoutPricing(products,inventory,body.items);assert.equal(p.subtotal,1
 assert.throws(()=>checkoutPricing(products,inventory,[{id:"p1",price:1,qty:1}]),/Price changed/);
 assert.throws(()=>checkoutPricing(products,inventory,[{id:"p1",price:107,qty:11}]),/stock changed/);
 assert.throws(()=>checkoutPricing(products,inventory,[body.items[0],body.items[0]]),/Invalid/);
+const priced=(mode,value,account=a,ps=products)=>checkoutPricing(ps,inventory,[{...body.items[0],discount:{mode,value}}],account);
+assert.equal(priced("percent",10).items[0].price,96.3);
+assert.equal(priced("amount",10).items[0].price,97);
+assert.equal(priced("price",27.5).items[0].price,27.5);
+assert.equal(priced("price",27.5).total,30.25);
+assert.equal(priced("price",27.5).undiscountedTotal,117.7);
+assert.equal(priced("price",27.5).discount,79.5);
+assert.throws(()=>priced("price",27.49),/Below staff cost/);
+assert.throws(()=>priced("percent",75),/Below staff cost/);
+assert.throws(()=>priced("amount",80),/Below staff cost/);
+assert.throws(()=>priced("price",108),/exceeds original/);
+assert.throws(()=>priced("percent",101),/0–100/);
+assert.throws(()=>priced("percent",-1),/valid discount/);
+assert.throws(()=>priced("price",27.499),/valid discount/);
+assert.throws(()=>priced("price",44,{...a,viewAdjustedCost:false}),/Cost unavailable/);
+assert.throws(()=>priced("price",44,a,[{...products[0],cost:null}]),/Cost unavailable/);
+assert.throws(()=>priced("none",0,a,[{...products[0],cost:100}]),/Below staff cost/);
+
 assert.equal((await checkout(a,body)).status,503);
 process.env.STAFF_CHECKOUT_PILOT_ENABLED="1";
 process.env.STAFF_CHECKOUT_PILOT_STAFF_ID="4";
@@ -44,6 +62,7 @@ assert.equal(staffCheckoutConfigured(a),false);
 assert.equal((await checkout(a,body)).status,503);
 process.env.STAFF_CHECKOUT_ALLOWED_PRODUCTS=JSON.stringify({p1:"Coffee"});
 assert.equal(staffCheckoutConfigured(a),true);
+process.env.VERCEL_ENV="preview";assert.equal((await checkout(a,body)).status,503);assert.equal(posts,0);delete process.env.VERCEL_ENV;
 assert.equal(staffCheckoutProductAllowed(products[0]),true);
 assert.equal(staffCheckoutProductAllowed(products[1]),false);
 assert.equal(staffCheckoutProductAllowed({id:"p1",name:"Renamed coffee"}),false);
@@ -58,6 +77,11 @@ assert.equal((await checkout(a,{...body,branch:"Bars"})).status,400);
 assert.equal((await checkout(a,{...body,method:"transfer"})).status,400);
 assert.equal((await checkout(a,{...body,items:[{id:"p1",price:1,qty:1}]})).status,409);
 assert.equal((await checkout(a,{...body,cashGiven:10})).status,409);assert.equal(posts,0);
+// Malicious client cannot supply a lower floor or computed price.
+assert.equal((await checkout(a,{...body,items:[{...body.items[0],staffCost:1,discount:{mode:"price",value:27.49}}],total:30.24})).status,409);
+assert.equal((await checkout(a,{...body,items:[{...body.items[0],discount:{mode:"price",value:50}}],total:117.7})).status,409);
+assert.equal(posts,0);
+
 let r=await checkout(a,body);assert.equal(r.body.state,"saved");assert.equal(r.body.receipt.change,82.3);assert.equal(posts,1);
 assert.doesNotMatch(JSON.stringify(r.body),/"cost"|employeeId|storeId/);
 r=await checkout(a,body);assert.equal(r.body.state,"saved");assert.equal(posts,1);
@@ -70,4 +94,10 @@ r=await checkout(a,{...body,requestId:"id-323456789012345"});assert.equal(r.body
 r=await checkoutStatus(a,b.requestId);assert.equal(r.status,202);
 mode="reconcile";r=await checkoutStatus(a,b.requestId);assert.equal(r.body.state,"saved");
 assert.equal((await checkoutStatus({...a,id:99},b.requestId)).status,404);
+process.env.STAFF_CHECKOUT_PILOT_ID="fixture-pilot-0003";mode="ok";expected={price:50,total:55};
+const discounted={...body,requestId:"id-423456789012345",items:[{...body.items[0],discount:{mode:"price",value:50}}],total:55,cashGiven:55};
+r=await checkout(a,discounted);assert.equal(r.body.state,"saved");assert.equal(r.body.receipt.discount,57);assert.equal(r.body.receipt.grossSubtotal,107);assert.equal(r.body.receipt.total,55);assert.equal(posts,3);assert.equal(last.items[0].unitPrice,50);
+assert.doesNotMatch(JSON.stringify(r.body),/"cost"|employeeId|storeId/);
+assert.equal((await checkout(a,{...discounted,requestId:"id-523456789012345"})).status,409);assert.equal(posts,3);
+
 console.log("Staff checkout: permissions, price/stock validation, Master service charge, cash validation, durable idempotency, uncertain outcome and reconciliation passed.");
